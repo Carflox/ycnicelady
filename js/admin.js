@@ -554,32 +554,91 @@ function fillProductForm(product) {
 $('resetProductForm').addEventListener('click', resetProductForm);
 
 async function compressImage(file) {
-    if (!/^image\//.test(file.type)) throw new Error('El archivo debe ser una imagen.');
+    if (file.type && !/^image\//.test(file.type)) {
+        throw new Error('El archivo debe ser una imagen.');
+    }
 
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, 1000 / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement('canvas');
+    let source;
+    let releaseSource = () => {};
 
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    if (typeof createImageBitmap === 'function') {
+        try {
+            source = await createImageBitmap(file);
+            releaseSource = () => source.close?.();
+        } catch {
+            // Algunos navegadores Android no decodifican todos los formatos con createImageBitmap.
+        }
+    }
 
-    const context = canvas.getContext('2d');
+    if (!source) {
+        const objectUrl = URL.createObjectURL(file);
+        const image = new Image();
 
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        try {
+            await new Promise((resolve, reject) => {
+                image.onload = resolve;
+                image.onerror = () => reject(new Error('No se pudo decodificar la imagen.'));
+                image.src = objectUrl;
+            });
+            source = image;
+            releaseSource = () => URL.revokeObjectURL(objectUrl);
+        } catch {
+            URL.revokeObjectURL(objectUrl);
+            throw new Error('No se pudo abrir la imagen. Prueba con una foto JPG o PNG.');
+        }
+    }
 
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+    try {
+        const width = source.width || source.naturalWidth;
+        const height = source.height || source.naturalHeight;
 
-    const data = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
+        if (!width || !height) {
+            throw new Error('La imagen no tiene dimensiones válidas.');
+        }
 
-        reader.onload = () => resolve(String(reader.result).split(',')[1]);
-        reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
-        reader.readAsDataURL(blob);
-    });
+        const scale = Math.min(1, 1000 / Math.max(width, height));
+        const canvas = document.createElement('canvas');
 
-    return { type: 'image/jpeg', data };
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('No se pudo preparar la imagen.');
+
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(source, 0, 0, canvas.width, canvas.height);
+
+        const blob = await new Promise((resolve, reject) => {
+            canvas.toBlob(
+                result => result
+                    ? resolve(result)
+                    : reject(new Error('No se pudo comprimir la imagen.')),
+                'image/jpeg',
+                0.82
+            );
+        });
+
+        const data = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+
+            reader.onload = () => {
+                const result = String(reader.result || '');
+                const separator = result.indexOf(',');
+                if (separator < 0) {
+                    reject(new Error('No se pudo leer la imagen.'));
+                    return;
+                }
+                resolve(result.slice(separator + 1));
+            };
+            reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+            reader.readAsDataURL(blob);
+        });
+
+        return { type: 'image/jpeg', data };
+    } finally {
+        releaseSource();
+    }
 }
 
 productForm.addEventListener('submit', async event => {
