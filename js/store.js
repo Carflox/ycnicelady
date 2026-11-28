@@ -107,9 +107,40 @@ function retryProductImage(event) {
   }
 
   image.dataset.retryAttempted = 'true';
-  const retryUrl = new URL(image.src);
+  image.removeAttribute('srcset');
+  const retryUrl = new URL(image.currentSrc || image.src);
   retryUrl.searchParams.set('retry', String(Date.now()));
   image.src = retryUrl.href;
+}
+
+function loadProductImage(image) {
+  const source = image.dataset.src;
+  if (!source) return;
+
+  image.src = source;
+  delete image.dataset.src;
+}
+
+const productImageObserver = typeof IntersectionObserver === 'function'
+  ? new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+
+      loadProductImage(entry.target);
+      productImageObserver.unobserve(entry.target);
+    });
+  }, { rootMargin: '350px 0px' })
+  : null;
+
+function observeProductImages() {
+  const images = grid?.querySelectorAll('img[data-src]');
+  if (!images) return;
+
+  productImageObserver?.disconnect();
+  images.forEach(image => {
+    if (productImageObserver) productImageObserver.observe(image);
+    else loadProductImage(image);
+  });
 }
 
 grid?.addEventListener('error', retryProductImage, true);
@@ -400,11 +431,11 @@ function renderProducts() {
     return;
   }
 
-  grid.innerHTML = visibleProducts.map(product => {
+  grid.innerHTML = visibleProducts.map((product, index) => {
     const image = imageUrl(product.image_path);
 
     const imageMarkup = image
-      ? `<img src="${image}" alt="${escapeHtml(product.name)}" loading="lazy">`
+      ? `<img data-src="${escapeHtml(image)}" alt="${escapeHtml(product.name)}" loading="lazy" decoding="async" fetchpriority="${index < 3 ? 'high' : 'auto'}">`
       : '<span class="product-placeholder" aria-hidden="true">♡</span>';
 
     const isOut = product.stock <= 0;
@@ -501,6 +532,8 @@ function renderProducts() {
         </div>
       </article>`;
   }).join('');
+
+  observeProductImages();
 }
 
 function cartEntries() {

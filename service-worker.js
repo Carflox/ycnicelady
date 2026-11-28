@@ -1,6 +1,6 @@
-const VERSION = 'product-image-retry-20261123-1';
-const SHELL_CACHE = 'yc-nice-lady-shell-v21-product-image-retry';
-const IMAGE_CACHE = 'yc-nice-lady-images-v3';
+const VERSION = 'catalog-image-speed-20261128-1';
+const SHELL_CACHE = 'yc-nice-lady-shell-v22-catalog-image-speed';
+const IMAGE_CACHE = 'yc-nice-lady-images-v4';
 const IMAGE_CACHE_LIMIT = 120;
 
 // Debe coincidir con las rutas y versiones de index.html.
@@ -138,24 +138,22 @@ async function cacheFirstImage(event, request) {
     const cache = await caches.open(IMAGE_CACHE);
     const saved = await cache.match(request);
 
-    const update = fetch(request)
-    .then(async response => {
-        if (response.ok || response.type === 'opaque') {
+    if (saved) return saved;
+
+    try {
+    const response = await fetch(request);
+
+    if (response.ok || response.type === 'opaque') {
+        event.waitUntil((async () => {
         await cache.put(request, response.clone());
         await trimImageCache(cache);
-        }
+        })());
+    }
 
-        return response;
-    })
-    .catch(() => null);
-
-    event.waitUntil(update);
-
-    return (
-    saved ||
-    (await update) ||
-    new Response('', { status: 504, statusText: 'Imagen sin conexión' })
-    );
+    return response;
+    } catch {
+    return new Response('', { status: 504, statusText: 'Imagen sin conexión' });
+    }
 }
 
 async function trimImageCache(cache) {
