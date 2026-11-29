@@ -68,232 +68,276 @@ const prefersReducedMotion = window.matchMedia(
   '(prefers-reduced-motion: reduce)'
 );
 const deliveryFlameStates = new WeakMap();
-let deliveryFlameFrame = 0;
-let deliveryFlameLastFrame = 0;
+const deliveryFlameFrames = new WeakMap();
 
-function createDeliveryFlameState(width) {
-  const particleCount = Math.max(12, Math.ceil(width / 15));
+function createDeliveryFlameState(width, height) {
+  const particleCount = Math.max(12, Math.ceil(width / 29));
 
   return {
-    particles: Array.from({ length: particleCount }, (_, index) => ({
-      x: (index + Math.random()) / particleCount,
-      width: 0.08 + Math.random() * 0.07,
-      base: 0.4 + Math.random() * 0.48,
-      height: 0.5 + Math.random() * 0.48,
-      speed: 0.012 + Math.random() * 0.014,
+    width,
+    height,
+    lastFrame: 0,
+    particles: Array.from({ length: particleCount }, (_, index) => {
+      const side = index % 5 === 0;
+      const edgeX = index % 2 ? 0.025 : 0.975;
+
+      return {
+        side,
+        edgeX,
+        x: side ? edgeX : 0.035 + ((index + Math.random() * 0.75) / particleCount) * 0.93,
+        base: side ? 0.3 + Math.random() * 0.48 : 0.79 + Math.random() * 0.17,
+        width: 0.07 + Math.random() * 0.1,
+        height: side ? 0.32 + Math.random() * 0.34 : 0.38 + Math.random() * 0.58,
+        speed: 0.009 + Math.random() * 0.019,
+        life: Math.random(),
+        phase: Math.random() * Math.PI * 2,
+        sway: 4 + Math.random() * 9
+      };
+    }),
+    sparks: Array.from({ length: Math.max(8, Math.ceil(width / 22)) }, () => ({
+      x: 0.06 + Math.random() * 0.88,
       life: Math.random(),
+      speed: 0.012 + Math.random() * 0.022,
       phase: Math.random() * Math.PI * 2,
-      sway: 3 + Math.random() * 7
-    })),
-    sparks: Array.from({ length: 7 }, () => ({
-      x: Math.random(),
-      phase: Math.random(),
-      speed: 0.00008 + Math.random() * 0.0001
+      size: 0.8 + Math.random() * 1.4
     }))
   };
 }
 
-function renderDeliveryFlames(timestamp) {
-  deliveryFlameFrame = 0;
+function queueDeliveryFlameFrame(canvas) {
+  const frame = window.requestAnimationFrame(timestamp => {
+    renderDeliveryFlames(canvas, timestamp);
+  });
+  deliveryFlameFrames.set(canvas, frame);
+}
+
+function renderDeliveryFlames(canvas, timestamp) {
+  deliveryFlameFrames.set(canvas, 0);
 
   if (!orderDialog.open || document.hidden || prefersReducedMotion.matches) return;
 
-  if (timestamp - deliveryFlameLastFrame < 30) {
-    deliveryFlameFrame = window.requestAnimationFrame(renderDeliveryFlames);
+  let state = deliveryFlameStates.get(canvas);
+  const bounds = canvas.getBoundingClientRect();
+  const width = bounds.width;
+  const height = bounds.height;
+
+  if (!width || !height) return;
+  if (!state || state.width !== width || state.height !== height) {
+    state = createDeliveryFlameState(width, height);
+    deliveryFlameStates.set(canvas, state);
+  }
+
+  if (timestamp - state.lastFrame < 30) {
+    queueDeliveryFlameFrame(canvas);
     return;
   }
 
-  const elapsed = deliveryFlameLastFrame
-    ? Math.min(timestamp - deliveryFlameLastFrame, 50)
+  const elapsed = state.lastFrame
+    ? Math.min(timestamp - state.lastFrame, 50)
     : 16;
-  deliveryFlameLastFrame = timestamp;
+  state.lastFrame = timestamp;
 
-  deliveryFlameCanvases.forEach(canvas => {
-    const bounds = canvas.getBoundingClientRect();
-    const width = bounds.width;
-    const height = bounds.height;
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  const pixelWidth = Math.round(width * pixelRatio);
+  const pixelHeight = Math.round(height * pixelRatio);
 
-    if (!width || !height) return;
+  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+  }
 
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-    const pixelWidth = Math.round(width * pixelRatio);
-    const pixelHeight = Math.round(height * pixelRatio);
+  const context = canvas.getContext('2d');
+  if (!context) return;
 
-    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-      canvas.width = pixelWidth;
-      canvas.height = pixelHeight;
+  context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  context.clearRect(0, 0, width, height);
+  context.globalCompositeOperation = 'screen';
+
+  const baseY = height * 0.86;
+  [0.08, 0.5, 0.92].forEach((position, index) => {
+    const glow = context.createRadialGradient(
+      width * position,
+      baseY,
+      0,
+      width * position,
+      baseY,
+      width * (index === 1 ? 0.48 : 0.34)
+    );
+    glow.addColorStop(0, 'rgba(255, 40, 135, 0.2)');
+    glow.addColorStop(0.5, 'rgba(255, 74, 160, 0.07)');
+    glow.addColorStop(1, 'rgba(255, 91, 150, 0)');
+    context.fillStyle = glow;
+    context.fillRect(0, 0, width, height);
+  });
+  context.globalCompositeOperation = 'source-over';
+
+  state.particles.forEach(particle => {
+    particle.life += particle.speed * (elapsed / 16);
+    if (particle.life >= 1) {
+      particle.life = 0;
+      particle.x = particle.side ? particle.edgeX : 0.04 + Math.random() * 0.92;
+      particle.base = particle.side
+        ? 0.3 + Math.random() * 0.48
+        : 0.79 + Math.random() * 0.17;
+      particle.height = particle.side
+        ? 0.32 + Math.random() * 0.34
+        : 0.38 + Math.random() * 0.58;
+      particle.phase = Math.random() * Math.PI * 2;
     }
 
-    const context = canvas.getContext('2d');
-    if (!context) return;
+    const life = particle.life;
+    const baseX = width * particle.x;
+    const flameBaseY = height * particle.base;
+    const flameHeight = Math.min(
+      height * particle.height * (0.35 + life * 0.65),
+      flameBaseY + 4
+    );
+    const flicker = 0.64 + Math.sin(timestamp * 0.017 + particle.phase) * 0.11 +
+      Math.random() * 0.12;
+    const baseWidth = Math.max(
+      7,
+      width * particle.width * (1.1 - life * 0.38) * flicker
+    );
+    const sway = Math.sin(timestamp * 0.006 + particle.phase) *
+      (particle.sway + life * 5);
+    const tipX = baseX + sway;
+    const tipY = Math.max(1, flameBaseY - flameHeight);
+    const wave = Math.sin(timestamp * 0.004 + particle.phase + life * 2.5) *
+      baseWidth * 0.22;
+    const lowerY = flameBaseY - flameHeight * 0.3;
+    const midX = baseX + sway * 0.34 + wave;
+    const fadeIn = Math.min(1, life * 5);
+    const fadeOut = Math.min(1, (1 - life) * 4);
+    const alpha = fadeIn * fadeOut * flicker;
+    const flame = context.createLinearGradient(
+      tipX,
+      tipY,
+      baseX,
+      flameBaseY
+    );
 
-    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    context.clearRect(0, 0, width, height);
-    context.globalCompositeOperation = 'screen';
+    flame.addColorStop(0, 'rgba(255, 94, 177, 0.02)');
+    flame.addColorStop(0.2, 'rgba(255, 28, 132, 0.48)');
+    flame.addColorStop(0.62, 'rgba(255, 55, 153, 0.78)');
+    flame.addColorStop(1, 'rgba(255, 233, 246, 0.9)');
 
-    const baseY = height * 0.84;
-    [0.12, 0.5, 0.88].forEach((position, index) => {
-      const glow = context.createRadialGradient(
-        width * position,
-        baseY,
-        0,
-        width * position,
-        baseY,
-        width * (index === 1 ? 0.42 : 0.3)
-      );
-      glow.addColorStop(0, 'rgba(255, 91, 150, 0.25)');
-      glow.addColorStop(1, 'rgba(255, 91, 150, 0)');
-      context.fillStyle = glow;
-      context.fillRect(0, 0, width, height);
-    });
-    context.globalCompositeOperation = 'source-over';
+    context.globalAlpha = alpha;
+    context.shadowColor = '#ff2387';
+    context.shadowBlur = 12;
+    context.fillStyle = flame;
+    context.beginPath();
+    context.moveTo(baseX - baseWidth * 0.52, flameBaseY);
+    context.bezierCurveTo(
+      baseX - baseWidth * 0.85,
+      flameBaseY - flameHeight * 0.18,
+      midX - baseWidth * 0.38,
+      lowerY + flameHeight * 0.12,
+      midX - baseWidth * 0.12,
+      lowerY
+    );
+    context.bezierCurveTo(
+      midX + baseWidth * 0.1,
+      lowerY - flameHeight * 0.18,
+      tipX - baseWidth * 0.32,
+      tipY + flameHeight * 0.28,
+      tipX,
+      tipY
+    );
+    context.bezierCurveTo(
+      tipX + baseWidth * 0.28,
+      tipY + flameHeight * 0.32,
+      midX + baseWidth * 0.42,
+      lowerY - flameHeight * 0.12,
+      midX + baseWidth * 0.16,
+      lowerY
+    );
+    context.bezierCurveTo(
+      midX + baseWidth * 0.18,
+      lowerY + flameHeight * 0.14,
+      baseX + baseWidth * 0.82,
+      flameBaseY - flameHeight * 0.16,
+      baseX + baseWidth * 0.52,
+      flameBaseY
+    );
+    context.closePath();
+    context.fill();
 
-    let state = deliveryFlameStates.get(canvas);
-    if (!state) {
-      state = createDeliveryFlameState(width);
-      deliveryFlameStates.set(canvas, state);
-    }
-
-    state.particles.forEach(particle => {
-      particle.life += particle.speed * (elapsed / 16);
-      if (particle.life >= 1) {
-        particle.life = 0;
-        particle.x = Math.random();
-        particle.base = 0.4 + Math.random() * 0.48;
-        particle.height = 0.5 + Math.random() * 0.48;
-        particle.phase = Math.random() * Math.PI * 2;
-      }
-
-      const life = particle.life;
-      const flameBaseY = height * particle.base;
-      const flameHeight = height * particle.height * (0.25 + life * 0.75);
-      const baseWidth = Math.max(
-        6,
-        width * particle.width * (1 - life * 0.45)
-      );
-      const sway = Math.sin(timestamp * 0.005 + particle.phase) *
-        (particle.sway + life * 5);
-      const tipX = width * particle.x + sway;
-      const tipY = flameBaseY - flameHeight;
-      const alpha = Math.sin(Math.PI * (0.12 + life * 0.88)) * 0.96;
-      const flame = context.createLinearGradient(
-        tipX,
-        tipY,
-        width * particle.x,
-        flameBaseY
-      );
-
-      flame.addColorStop(0, 'rgba(255, 87, 145, 0.32)');
-      flame.addColorStop(0.16, 'rgba(255, 64, 132, 0.8)');
-      flame.addColorStop(0.62, 'rgba(255, 96, 155, 0.96)');
-      flame.addColorStop(1, 'rgba(255, 244, 249, 1)');
-
-      context.globalAlpha = alpha;
-      context.shadowColor = '#ff4d91';
-      context.shadowBlur = 3;
-      context.fillStyle = flame;
-      context.beginPath();
-      context.moveTo(width * particle.x - baseWidth / 2, flameBaseY);
-      context.bezierCurveTo(
-        width * particle.x - baseWidth * 0.82 + sway * 0.15,
-        flameBaseY - flameHeight * 0.25,
-        tipX - baseWidth * 0.22,
-        tipY + flameHeight * 0.25,
-        tipX,
-        tipY
-      );
-      context.bezierCurveTo(
-        tipX + baseWidth * 0.22,
-        tipY + flameHeight * 0.28,
-        width * particle.x + baseWidth * 0.82 + sway,
-        flameBaseY - flameHeight * 0.22,
-        width * particle.x + baseWidth / 2,
-        flameBaseY
-      );
-      context.closePath();
-      context.fill();
-
-      const coreWidth = baseWidth * 0.34;
-      const coreTipY = tipY + flameHeight * 0.28;
-      const core = context.createLinearGradient(
-        tipX,
-        coreTipY,
-        width * particle.x,
-        flameBaseY
-      );
-      core.addColorStop(0, 'rgba(255, 170, 197, 0.18)');
-      core.addColorStop(0.42, 'rgba(255, 202, 220, 0.72)');
-      core.addColorStop(1, 'rgba(255, 250, 252, 1)');
-      context.globalAlpha = alpha * 0.8;
-      context.shadowBlur = 0;
-      context.fillStyle = core;
-      context.beginPath();
-      context.moveTo(width * particle.x - coreWidth / 2, flameBaseY);
-      context.bezierCurveTo(
-        width * particle.x - coreWidth * 0.7,
-        flameBaseY - flameHeight * 0.18,
-        tipX - coreWidth * 0.2,
-        coreTipY + flameHeight * 0.2,
-        tipX,
-        coreTipY
-      );
-      context.bezierCurveTo(
-        tipX + coreWidth * 0.2,
-        coreTipY + flameHeight * 0.2,
-        width * particle.x + coreWidth * 0.7 + sway * 0.45,
-        flameBaseY - flameHeight * 0.18,
-        width * particle.x + coreWidth / 2,
-        flameBaseY
-      );
-      context.closePath();
-      context.fill();
-    });
-
-    state.sparks.forEach(spark => {
-      const rise = (timestamp * spark.speed + spark.phase) % 1;
-      context.globalAlpha = (1 - rise) * 0.85;
-      context.fillStyle = '#fff0f5';
-      context.shadowColor = '#ff70a1';
-      context.shadowBlur = 7;
-      context.beginPath();
-      context.arc(
-        width * spark.x + Math.sin(timestamp * 0.004 + spark.phase) * 5,
-        baseY - rise * height * 0.92,
-        1 + (spark.phase * 2),
-        0,
-        Math.PI * 2
-      );
-      context.fill();
-    });
-
-    context.globalAlpha = 1;
-    context.globalCompositeOperation = 'source-over';
-    context.shadowBlur = 0;
+    const coreTipY = tipY + flameHeight * 0.58;
+    const core = context.createLinearGradient(
+      baseX,
+      flameBaseY,
+      tipX,
+      coreTipY
+    );
+    core.addColorStop(0, 'rgba(255, 250, 253, 0.78)');
+    core.addColorStop(0.6, 'rgba(255, 205, 229, 0.42)');
+    core.addColorStop(1, 'rgba(255, 180, 214, 0.02)');
+    context.globalAlpha = alpha * 0.62;
+    context.shadowColor = '#fff0f7';
+    context.shadowBlur = 4;
+    context.strokeStyle = core;
+    context.lineWidth = Math.max(1.2, baseWidth * 0.13);
+    context.lineCap = 'round';
+    context.beginPath();
+    context.moveTo(baseX, flameBaseY);
+    context.bezierCurveTo(
+      baseX - sway * 0.12,
+      flameBaseY - flameHeight * 0.22,
+      tipX + sway * 0.08,
+      coreTipY + flameHeight * 0.22,
+      tipX,
+      coreTipY
+    );
+    context.stroke();
   });
 
-  deliveryFlameFrame = window.requestAnimationFrame(renderDeliveryFlames);
+  state.sparks.forEach(spark => {
+    spark.life += spark.speed * (elapsed / 16);
+    if (spark.life >= 1) {
+      spark.life = 0;
+      spark.x = 0.06 + Math.random() * 0.88;
+      spark.phase = Math.random() * Math.PI * 2;
+    }
+
+    const rise = spark.life;
+    const x = width * spark.x + Math.sin(timestamp * 0.006 + spark.phase) * 5;
+    const y = baseY - rise * height * 0.9;
+    context.globalAlpha = Math.sin(Math.PI * rise) * 0.9;
+    context.fillStyle = rise > 0.55 ? '#fff3f8' : '#ff86bd';
+    context.shadowColor = '#ff4a9b';
+    context.shadowBlur = 8;
+    context.beginPath();
+    context.arc(x, y, spark.size, 0, Math.PI * 2);
+    context.fill();
+  });
+
+  context.globalAlpha = 1;
+  context.globalCompositeOperation = 'source-over';
+  context.shadowBlur = 0;
+  queueDeliveryFlameFrame(canvas);
 }
 
 function startDeliveryFlames() {
-  if (
-    prefersReducedMotion.matches ||
-    !deliveryFlameCanvases.length ||
-    deliveryFlameFrame
-  ) {
-    return;
-  }
+  if (prefersReducedMotion.matches) return;
 
-  deliveryFlameLastFrame = 0;
-  deliveryFlameFrame = window.requestAnimationFrame(renderDeliveryFlames);
+  deliveryFlameCanvases.forEach(canvas => {
+    if (!deliveryFlameFrames.get(canvas)) {
+      const state = deliveryFlameStates.get(canvas);
+      if (state) state.lastFrame = 0;
+      queueDeliveryFlameFrame(canvas);
+    }
+  });
 }
 
 function stopDeliveryFlames() {
-  if (deliveryFlameFrame) {
-    window.cancelAnimationFrame(deliveryFlameFrame);
-  }
+  deliveryFlameCanvases.forEach(canvas => {
+    const frame = deliveryFlameFrames.get(canvas);
+    if (frame) window.cancelAnimationFrame(frame);
+    deliveryFlameFrames.set(canvas, 0);
 
-  deliveryFlameFrame = 0;
-  deliveryFlameLastFrame = 0;
+    const state = deliveryFlameStates.get(canvas);
+    if (state) state.lastFrame = 0;
+  });
 }
 
 function setStatus(text) {
