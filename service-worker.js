@@ -1,5 +1,5 @@
-const VERSION = 'product-deep-links-v1';
-const SHELL_CACHE = 'yc-nice-lady-shell-v34-product-deep-links';
+const VERSION = 'mobile-url-sync-v2';
+const SHELL_CACHE = 'yc-nice-lady-shell-v35-mobile-url-sync';
 const IMAGE_CACHE = 'yc-nice-lady-images-v4';
 const IMAGE_CACHE_LIMIT = 120;
 

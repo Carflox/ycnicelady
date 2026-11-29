@@ -97,8 +97,25 @@
   window.addEventListener("scroll", scheduleScrollLocationUpdate, {
     passive: true
   });
+  document.addEventListener("scroll", scheduleScrollLocationUpdate, {
+    passive: true,
+    capture: true
+  });
+  window.addEventListener("scrollend", scheduleScrollLocationUpdate, {
+    passive: true
+  });
+  window.addEventListener("touchend", scheduleScrollLocationUpdate, {
+    passive: true
+  });
   window.addEventListener("resize", scheduleScrollLocationUpdate);
   window.addEventListener("hashchange", scheduleScrollLocationUpdate);
+  window.addEventListener("popstate", scheduleScrollLocationUpdate);
+  window.addEventListener("pageshow", scheduleScrollLocationUpdate);
+  window.visualViewport?.addEventListener(
+    "resize",
+    scheduleScrollLocationUpdate,
+    { passive: true }
+  );
   updateScrollLocation();
 
 })();

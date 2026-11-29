@@ -1912,7 +1912,9 @@ async function startPublicStore() {
       window.location.protocol === 'https:'
     ) {
       const registerWorker = () =>
-        navigator.serviceWorker.register('/service-worker.js')
+        navigator.serviceWorker.register('/service-worker.js', {
+          updateViaCache: 'none'
+        })
           .catch(error =>
             console.warn('No se pudo registrar el service worker:', error)
           );
