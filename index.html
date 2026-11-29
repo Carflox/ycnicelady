@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://sfo.cloud.appwrite.io">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=catalog-preview-add-20261128-1">
+<link rel="stylesheet" href="css/style.css?v=order-checkout-20261129-1">
 <link rel="icon" type="image/png" href="img/logo-transparent.png?v=20261122-1">
 <link rel="manifest" href="manifest.webmanifest">
 
@@ -202,6 +202,79 @@
 
 </dialog>
 
+<dialog class="order-dialog" id="orderDialog" aria-labelledby="orderTitle">
+  <form id="orderForm" class="order-form">
+    <header class="order-dialog__header">
+      <div>
+        <span class="kicker">Último paso</span>
+        <h2 id="orderTitle">Coordinar pedido</h2>
+      </div>
+      <button class="cart-close" id="closeOrderDialog" type="button" aria-label="Volver al carrito">×</button>
+    </header>
+
+    <p class="order-total">Total de productos <strong id="orderTotal">S/ 0.00</strong></p>
+
+    <label class="order-field" for="deliveryDistrict">
+      Distrito
+      <select id="deliveryDistrict" name="district" required>
+        <option value="">Selecciona tu distrito</option>
+        <option value="Iquitos">Iquitos</option>
+        <option value="Punchana">Punchana</option>
+        <option value="Belén">Belén</option>
+        <option value="San Juan Bautista">San Juan Bautista</option>
+        <option value="otro">Otro distrito</option>
+      </select>
+    </label>
+
+    <label class="order-field" id="otherDistrictField" for="otherDistrict" hidden>
+      Escribe tu distrito
+      <input id="otherDistrict" name="otherDistrict" type="text" maxlength="80" autocomplete="address-level2">
+    </label>
+
+    <label class="order-field" for="deliveryAddress">
+      Dirección exacta y referencia
+      <textarea id="deliveryAddress" name="address" rows="2" maxlength="240" required autocomplete="street-address" placeholder="Calle, número, referencia o ubicación"></textarea>
+    </label>
+
+    <p class="delivery-note" id="deliveryNote" aria-live="polite">
+      El delivery se coordinará según tu zona y la disponibilidad.
+    </p>
+
+    <fieldset class="payment-fieldset">
+      <legend>¿Cómo deseas pagar?</legend>
+      <div class="payment-options">
+        <label class="payment-choice">
+          <input type="radio" name="paymentMethod" value="efectivo" required>
+          <span>Efectivo</span>
+        </label>
+        <label class="payment-choice">
+          <input type="radio" name="paymentMethod" value="yape" required>
+          <span>Yape</span>
+        </label>
+      </div>
+    </fieldset>
+
+    <div class="order-field cash-details" id="cashDetails" hidden>
+      <label class="order-field" for="cashAmount">
+        ¿Con cuánto pagarás? (S/)
+        <input id="cashAmount" name="cashAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ej. 50.00">
+      </label>
+      <output class="change-note" id="changeAmount" aria-live="polite"></output>
+    </div>
+
+    <p class="yape-note" id="yapeNote" hidden>
+      Yape al <strong>910 800 944</strong>. Adjunta tu comprobante en el chat para coordinar.
+    </p>
+
+    <output class="order-message" id="orderMessage" aria-live="polite"></output>
+
+    <div class="order-actions">
+      <button class="btn secondary" id="backToCart" type="button">Volver al carrito</button>
+      <button class="btn primary checkout-btn" id="sendOrderButton" type="submit">Continuar por WhatsApp ↗</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog class="product-preview" id="productPreview" aria-label="Foto del producto">
 
   <button type="button" class="preview-close" aria-label="Cerrar">×</button>
@@ -384,9 +457,9 @@
 </footer>
 
 <!-- Scripts independientes del HTML y gestionados por el proyecto -->
-<script src="js/config.js?v=catalog-preview-add-20261128-1" defer></script>
-<script src="js/script.js?v=catalog-preview-add-20261128-1" defer></script>
-<script src="js/store.js?v=catalog-preview-add-20261128-1" defer></script>
+<script src="js/config.js?v=order-checkout-20261129-1" defer></script>
+<script src="js/script.js?v=order-checkout-20261129-1" defer></script>
+<script src="js/store.js?v=order-checkout-20261129-1" defer></script>
 
 </body>
 </html>

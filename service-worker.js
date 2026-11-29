@@ -1,5 +1,5 @@
-const VERSION = 'catalog-preview-add-20261128-1';
-const SHELL_CACHE = 'yc-nice-lady-shell-v23-catalog-preview-add';
+const VERSION = 'order-checkout-20261129-1';
+const SHELL_CACHE = 'yc-nice-lady-shell-v24-order-checkout';
 const IMAGE_CACHE = 'yc-nice-lady-images-v4';
 const IMAGE_CACHE_LIMIT = 120;
 

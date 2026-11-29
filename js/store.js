@@ -29,6 +29,20 @@ const cartCount = document.querySelector('#cartCount');
 const cartTotal = document.querySelector('#cartTotal');
 const cartMessage = document.querySelector('#cartMessage');
 const checkoutButton = document.querySelector('#checkoutButton');
+const orderDialog = document.querySelector('#orderDialog');
+const orderForm = document.querySelector('#orderForm');
+const orderTotal = document.querySelector('#orderTotal');
+const orderMessage = document.querySelector('#orderMessage');
+const deliveryDistrict = document.querySelector('#deliveryDistrict');
+const otherDistrictField = document.querySelector('#otherDistrictField');
+const otherDistrict = document.querySelector('#otherDistrict');
+const deliveryAddress = document.querySelector('#deliveryAddress');
+const deliveryNote = document.querySelector('#deliveryNote');
+const cashDetails = document.querySelector('#cashDetails');
+const cashAmount = document.querySelector('#cashAmount');
+const changeAmount = document.querySelector('#changeAmount');
+const yapeNote = document.querySelector('#yapeNote');
+const sendOrderButton = document.querySelector('#sendOrderButton');
 const preview = document.querySelector('#productPreview');
 const priceMax = document.querySelector('#priceMax');
 const productSearch = document.querySelector('#productSearch');
@@ -906,90 +920,214 @@ async function reserveCartStock(entries) {
   return result;
 }
 
-async function checkout() {
+function getOrderTotal(entries = cartEntries()) {
+  return entries.reduce(
+    (sum, entry) => sum + entry.unitPrice * entry.quantity,
+    0
+  );
+}
+
+function updateDeliveryNote() {
+  const district = deliveryDistrict.value;
+  otherDistrictField.hidden = district !== 'otro';
+  otherDistrict.required = district === 'otro';
+
+  if (!district) {
+    deliveryNote.textContent =
+      'El delivery se coordinará según tu zona y la disponibilidad.';
+  } else if (district === 'otro') {
+    deliveryNote.textContent =
+      'El costo del delivery se coordinará según tu zona y disponibilidad.';
+  } else {
+    deliveryNote.textContent =
+      `Delivery gratis en ${district}, sujeto a coordinar la dirección y disponibilidad del repartidor.`;
+  }
+}
+
+function updateCashChange() {
+  const total = getOrderTotal();
+  const received = cashAmount.valueAsNumber;
+  cashAmount.min = total.toFixed(2);
+
+  if (!cashAmount.value || !Number.isFinite(received)) {
+    changeAmount.textContent = 'Ingresa cuánto efectivo entregarás.';
+    cashAmount.setCustomValidity('');
+    return;
+  }
+
+  if (received < total) {
+    changeAmount.textContent =
+      `Faltan ${formatMoney(total - received)} para cubrir el total.`;
+    cashAmount.setCustomValidity('El efectivo debe cubrir el total del pedido.');
+    return;
+  }
+
+  const change = (Math.round(received * 100) - Math.round(total * 100)) / 100;
+  changeAmount.textContent = `Tu vuelto será ${formatMoney(change)}.`;
+  cashAmount.setCustomValidity('');
+}
+
+function updatePaymentFields() {
+  const paymentMethod = orderForm.querySelector(
+    'input[name="paymentMethod"]:checked'
+  )?.value;
+  const payingCash = paymentMethod === 'efectivo';
+
+  cashDetails.hidden = !payingCash;
+  yapeNote.hidden = paymentMethod !== 'yape';
+  cashAmount.required = payingCash;
+
+  if (payingCash) updateCashChange();
+  else cashAmount.setCustomValidity('');
+}
+
+function openOrderForm() {
+  const entries = cartEntries();
+  if (!entries.length) return;
+
+  orderForm.reset();
+  orderMessage.textContent = '';
+  orderTotal.textContent = formatMoney(getOrderTotal(entries));
+  updateDeliveryNote();
+  updatePaymentFields();
+  dialog.close();
+  orderDialog.showModal();
+}
+
+async function checkout(event) {
+  event.preventDefault();
+
   const checkoutEntries = cartEntries();
 
-  if (!checkoutEntries.length) return;
+  if (!checkoutEntries.length) {
+    orderMessage.textContent = 'Tu carrito está vacío.';
+    return;
+  }
 
   if (!navigator.onLine || !catalogIsFresh) {
-    cartMessage.textContent =
-      'Sin conexión al catálogo. Tu carrito se conserva; al volver internet actualizaremos el stock y podrás pedir por WhatsApp.';
-
-    renderCart();
+    orderMessage.textContent =
+      'No podemos confirmar el stock sin conexión. Tu carrito se conserva; inténtalo nuevamente cuando vuelva internet.';
     return;
   }
 
   const phone = WHATSAPP_NUMBER.replace(/\D/g, '');
 
   if (!phone) {
-    cartMessage.textContent =
+    orderMessage.textContent =
       'Aún falta configurar el WhatsApp del emprendimiento.';
     return;
   }
 
-  // Se abre la ventana de inmediato para que el navegador no bloquee el popup.
+  const selectedPayment = orderForm.querySelector(
+    'input[name="paymentMethod"]:checked'
+  )?.value;
+  const district = deliveryDistrict.value === 'otro'
+    ? otherDistrict.value.trim()
+    : deliveryDistrict.value;
+  const address = deliveryAddress.value.trim();
+  const amountReceived = cashAmount.valueAsNumber;
+
+  if (!selectedPayment || !district || !address) {
+    orderMessage.textContent =
+      'Completa el distrito, la dirección y la modalidad de pago.';
+    return;
+  }
+
+  if (selectedPayment === 'efectivo' && !Number.isFinite(amountReceived)) {
+    orderMessage.textContent = 'Indica con cuánto efectivo pagarás.';
+    return;
+  }
+
+  // Se abre la ventana durante el gesto del usuario para evitar bloqueos del navegador.
   const orderWindow = window.open('', '_blank');
-
-  const catalogueUpdated = await loadProducts({ loading: false });
-
-  if (!catalogueUpdated || !navigator.onLine || !catalogIsFresh) {
-    cartMessage.textContent =
-      'No pudimos confirmar el stock en este momento. Inténtalo nuevamente.';
-
-    orderWindow?.close();
-    return;
-  }
-
-  const entries = cartEntries();
-
-  if (!entries.length) {
-    cartMessage.textContent =
-      'Algunos productos ya no están disponibles. Revisa tu carrito.';
-
-    orderWindow?.close();
-    return;
-  }
-
-  const total = entries.reduce(
-    (sum, entry) => sum + entry.unitPrice * entry.quantity,
-    0
-  );
-
-  const lines = entries.map(
-    ({ product, quantity, kitSelections, unitPrice }) => {
-      const photo = shortProductPhotoUrl(product);
-
-      const addOns = kitSelections
-        .filter(item => Number(item.quantity) > 0)
-        .map(item =>
-          item.name + (item.quantity > 1 ? ' ×' + item.quantity : '')
-        )
-        .join(' + ');
-
-      return [
-        '_Producto:_ ' + product.name + (addOns ? ' + ' + addOns : ''),
-        `_Cantidad:_ ${quantity} ${quantity === 1 ? 'unidad' : 'unidades'}`,
-        `_Precio:_ ${formatMoney(unitPrice)}`,
-        `_Foto del producto:_ ${photo || 'No disponible'}`
-      ].join('\n');
-    }
-  );
-
-  const message = [
-    'Hola, quiero realizar este pedido en YC NICE LADY:',
-    '',
-    lines.join('\n\n'),
-    '',
-    `_Total:_ ${formatMoney(total)}`,
-    '',
-    'Deseo coordinar la entrega y saber si mi zona me sale delivery gratis.',
-    'Gracias.'
-  ].join('\n');
-
-  checkoutButton.disabled = true;
-  checkoutButton.textContent = 'Reservando…';
+  sendOrderButton.disabled = true;
+  sendOrderButton.textContent = 'Confirmando stock…';
+  orderMessage.textContent = '';
 
   try {
+    const catalogueUpdated = await loadProducts({ loading: false });
+
+    if (!catalogueUpdated || !navigator.onLine || !catalogIsFresh) {
+      throw new Error('No pudimos confirmar el stock en este momento.');
+    }
+
+    const entries = cartEntries();
+
+    if (!entries.length) {
+      throw new Error('Algunos productos ya no están disponibles. Revisa tu carrito.');
+    }
+
+    const total = getOrderTotal(entries);
+    orderTotal.textContent = formatMoney(total);
+
+    if (selectedPayment === 'efectivo' && amountReceived < total) {
+      updateCashChange();
+      throw new Error(
+        'El total cambió al actualizar el catálogo. Revisa el monto en efectivo y vuelve a intentar.'
+      );
+    }
+
+    const lines = entries.map(
+      ({ product, quantity, kitSelections, unitPrice }) => {
+        const photo = shortProductPhotoUrl(product);
+        const description = String(product.description || '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        const addOns = kitSelections
+          .filter(item => Number(item.quantity) > 0)
+          .map(item =>
+            item.name + (item.quantity > 1 ? ' ×' + item.quantity : '')
+          )
+          .join(' + ');
+
+        return [
+          '_Producto:_ ' + product.name,
+          description ? `_Descripción:_ ${description}` : '',
+          addOns ? `_Complementos:_ ${addOns}` : '',
+          `_Cantidad:_ ${quantity} ${quantity === 1 ? 'unidad' : 'unidades'}`,
+          `_Precio unitario:_ ${formatMoney(unitPrice)}`,
+          `_Subtotal:_ ${formatMoney(unitPrice * quantity)}`,
+          `_Foto en Appwrite:_\n${photo || 'No disponible'}`
+        ].filter(Boolean).join('\n');
+      }
+    );
+
+    const paymentLines = selectedPayment === 'efectivo'
+      ? [
+          '_Modalidad de pago:_ Efectivo',
+          `_Pagaré con:_ ${formatMoney(amountReceived)}`,
+          `_Vuelto:_ ${formatMoney(amountReceived - total)}`
+        ]
+      : [
+          '_Modalidad de pago:_ Yape',
+          '_Número de Yape:_ 910 800 944',
+          'Enviaré el comprobante por este chat.'
+        ];
+    const deliveryLine = [
+      'Iquitos',
+      'Punchana',
+      'Belén',
+      'San Juan Bautista'
+    ].includes(district)
+      ? `Delivery gratis para ${district}, sujeto a disponibilidad y coordinación de la dirección.`
+      : 'Costo del delivery por coordinar según zona y disponibilidad.';
+
+    const message = [
+      'Hola, quiero coordinar este pedido en YC NICE LADY:',
+      '',
+      lines.join('\n\n'),
+      '',
+      `_Total de productos:_ ${formatMoney(total)}`,
+      ...paymentLines,
+      '',
+      `_Distrito:_ ${district}`,
+      `_Dirección y referencia:_ ${address}`,
+      deliveryLine,
+      'Por favor, confirmar disponibilidad del delivery y el horario de entrega.',
+      'Gracias.'
+    ].join('\n');
+
+    sendOrderButton.textContent = 'Reservando pedido…';
     await reserveCartStock(entries);
 
     // La Function registra el pedido pendiente junto con la reserva de stock.
@@ -998,6 +1136,7 @@ async function checkout() {
 
     await loadProducts({ loading: false });
     updateCart();
+    orderDialog.close();
     dialog.close();
 
     const whatsappUrl =
@@ -1009,16 +1148,13 @@ async function checkout() {
       window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
     }
   } catch (error) {
-    console.error('No se pudo reservar el pedido:', error);
-
-    cartMessage.textContent = /stock/i.test(error.message || '')
-      ? 'El stock cambió antes de confirmar el pedido. Revisa tu carrito.'
-      : 'No pudimos reservar el pedido. Inténtalo nuevamente.';
-
+    console.error('No se pudo confirmar el pedido:', error);
+    orderMessage.textContent = error.message ||
+      'No pudimos reservar el pedido. Inténtalo nuevamente.';
     orderWindow?.close();
   } finally {
-    checkoutButton.disabled = false;
-    checkoutButton.textContent = 'Pedir por WhatsApp ↗';
+    sendOrderButton.disabled = false;
+    sendOrderButton.textContent = 'Continuar por WhatsApp ↗';
   }
 }
 
@@ -1274,7 +1410,28 @@ dialog.addEventListener('click', event => {
   if (event.target === dialog) dialog.close();
 });
 
-checkoutButton.addEventListener('click', checkout);
+deliveryDistrict.addEventListener('change', updateDeliveryNote);
+orderForm.addEventListener('change', event => {
+  if (event.target.name === 'paymentMethod') updatePaymentFields();
+});
+cashAmount.addEventListener('input', updateCashChange);
+
+document.querySelector('#closeOrderDialog')
+  .addEventListener('click', () => {
+    orderDialog.close();
+    renderCart();
+    dialog.showModal();
+  });
+
+document.querySelector('#backToCart')
+  .addEventListener('click', () => {
+    orderDialog.close();
+    renderCart();
+    dialog.showModal();
+  });
+
+checkoutButton.addEventListener('click', openOrderForm);
+orderForm.addEventListener('submit', checkout);
 
 function updateConnectionNotice() {
   if (!navigator.onLine) {
