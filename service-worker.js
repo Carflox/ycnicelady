@@ -1,5 +1,5 @@
-const VERSION = 'dynamic-pink-fire-v5';
-const SHELL_CACHE = 'yc-nice-lady-shell-v32-dynamic-pink-fire';
+const VERSION = 'scroll-aware-nav-v1';
+const SHELL_CACHE = 'yc-nice-lady-shell-v33-scroll-aware-nav';
 const IMAGE_CACHE = 'yc-nice-lady-images-v4';
 const IMAGE_CACHE_LIMIT = 120;
 

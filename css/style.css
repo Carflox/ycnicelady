@@ -51,6 +51,7 @@ button{font:inherit}
   font-weight:600;transition:.2s;
 }
 .drawer a:hover{background:var(--pink2);color:var(--rose-dark);transform:translateX(3px)}
+.drawer a[aria-current="location"]{background:var(--pink2);color:var(--rose-dark);box-shadow:inset 0 0 0 1px rgba(196,127,148,.22)}
 .drawer small{display:block;padding:5px 16px 10px;color:#a27b87;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase}
 
 .hero{
