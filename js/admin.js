@@ -558,6 +558,10 @@ async function compressImage(file) {
         throw new Error('El archivo debe ser una imagen.');
     }
 
+    if (!file.size) {
+        throw new Error('El archivo de imagen está vacío o no se pudo leer.');
+    }
+
     let source;
     let releaseSource = () => {};
 
@@ -584,7 +588,25 @@ async function compressImage(file) {
             releaseSource = () => URL.revokeObjectURL(objectUrl);
         } catch {
             URL.revokeObjectURL(objectUrl);
-            throw new Error('No se pudo abrir la imagen. Prueba con una foto JPG o PNG.');
+
+            try {
+                const dataUrl = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(String(reader.result || ''));
+                    reader.onerror = () => reject(new Error('No se pudo leer el archivo.'));
+                    reader.readAsDataURL(file);
+                });
+                const fallbackImage = new Image();
+                await new Promise((resolve, reject) => {
+                    fallbackImage.onload = resolve;
+                    fallbackImage.onerror = () => reject(new Error('No se pudo decodificar la imagen.'));
+                    fallbackImage.src = dataUrl;
+                });
+                source = fallbackImage;
+            } catch {
+                const type = file.type ? ` (${file.type})` : '';
+                throw new Error(`No se pudo abrir la imagen${type}. Guarda o exporta la foto como JPG o PNG estándar e inténtalo de nuevo.`);
+            }
         }
     }
 
