@@ -1,5 +1,5 @@
-const VERSION = 'pink-flame-buttons-v1';
-const SHELL_CACHE = 'yc-nice-lady-shell-v28-pink-flame-buttons';
+const VERSION = 'pink-flame-fill-v2';
+const SHELL_CACHE = 'yc-nice-lady-shell-v29-pink-flame-fill';
 const IMAGE_CACHE = 'yc-nice-lady-images-v4';
 const IMAGE_CACHE_LIMIT = 120;
 
