@@ -1,5 +1,5 @@
-const VERSION = 'pickup-delivery-checkout-20261129-1';
-const SHELL_CACHE = 'yc-nice-lady-shell-v25-pickup-delivery-checkout';
+const VERSION = 'compact-whatsapp-order-v1';
+const SHELL_CACHE = 'yc-nice-lady-shell-v26-compact-whatsapp-order';
 const IMAGE_CACHE = 'yc-nice-lady-images-v4';
 const IMAGE_CACHE_LIMIT = 120;
 

@@ -97,16 +97,26 @@ function formatMoney(value) {
   return `S/ ${Number(value || 0).toFixed(2)}`;
 }
 
+function productImageFileId(path) {
+  return String(path || '').trim().split('/').filter(Boolean).pop() || '';
+}
+
 function imageUrl(path) {
   if (!path || !APPWRITE_ENDPOINT || !APPWRITE_PROJECT_ID || !PRODUCTS_BUCKET) return '';
 
-  const fileId = String(path).trim().split('/').filter(Boolean).pop();
+  const fileId = productImageFileId(path);
 
   if (!fileId) return '';
 
   const query = new URLSearchParams({ project: APPWRITE_PROJECT_ID });
 
   return `${APPWRITE_ENDPOINT.replace(/\/$/, '')}/storage/buckets/${encodeURIComponent(PRODUCTS_BUCKET)}/files/${encodeURIComponent(fileId)}/view?${query}`;
+}
+
+const shortPhotoMatch = /^#f=([a-zA-Z0-9._-]{1,128})$/.exec(window.location.hash);
+if (shortPhotoMatch) {
+  const target = imageUrl(shortPhotoMatch[1]);
+  if (target) window.location.replace(target);
 }
 
 function retryProductImage(event) {
@@ -233,7 +243,10 @@ async function executeAppwriteFunction(functionId, data = {}, { timeoutMs = 1500
 }
 
 function shortProductPhotoUrl(product) {
-  return imageUrl(product?.image_path);
+  const fileId = productImageFileId(product?.image_path);
+  return fileId
+    ? `${window.location.origin}/#f=${encodeURIComponent(fileId)}`
+    : '';
 }
 
 function showCatalogueProblem(title, message) {
@@ -1090,9 +1103,6 @@ async function checkout(event) {
     const lines = entries.map(
       ({ product, quantity, kitSelections, unitPrice }) => {
         const photo = shortProductPhotoUrl(product);
-        const description = String(product.description || '')
-          .replace(/\s+/g, ' ')
-          .trim();
         const addOns = kitSelections
           .filter(item => Number(item.quantity) > 0)
           .map(item =>
@@ -1101,82 +1111,49 @@ async function checkout(event) {
           .join(' + ');
 
         return [
-          '_Producto:_ ' + product.name,
-          description ? `_Descripción:_ ${description}` : '',
-          addOns ? `_Complementos:_ ${addOns}` : '',
-          `_Cantidad:_ ${quantity} ${quantity === 1 ? 'unidad' : 'unidades'}`,
-          `_Precio unitario:_ ${formatMoney(unitPrice)}`,
-          `_Subtotal:_ ${formatMoney(unitPrice * quantity)}`,
-          `_Foto en Appwrite:_\n${photo || 'No disponible'}`
+          `${quantity}× ${product.name}${addOns ? ` (+ ${addOns})` : ''} — ${formatMoney(unitPrice)} c/u · ${formatMoney(unitPrice * quantity)}`,
+          `Foto: ${photo || 'no disponible'}`
         ].filter(Boolean).join('\n');
       }
     );
 
     const paymentLines = selectedPayment === 'efectivo'
-      ? [
-          '_Modalidad de pago:_ Efectivo',
-          `_Pagaré con:_ ${formatMoney(amountReceived)}`,
-          `_Vuelto:_ ${formatMoney(amountReceived - total)}`
-        ]
+      ? [`Pago: efectivo ${formatMoney(amountReceived)} · vuelto ${formatMoney(amountReceived - total)}`]
       : [
-          '_Modalidad de pago:_ Yape',
-          '_Número de Yape:_ 910 800 944',
-          'Enviaré el comprobante por este chat.'
+          'Pago: Yape 910 800 944 · enviaré el comprobante por este chat.'
         ];
     const deliveryLines = deliveryMethod === 'recojo'
       ? [
-          '_Modalidad de entrega:_ Recojo',
-          '_Punto de referencia:_ Luis Quintanilla',
-          'Por favor, enviarme por este chat la dirección exacta para recoger.'
+          'Entrega: recojo · Luis Quintanilla; coordinar dirección por este chat.'
         ]
       : [
-          '_Modalidad de entrega:_ Delivery',
-          `_Distrito:_ ${district}`,
-          `_Dirección y referencia:_ ${address}`,
+          `Entrega: delivery · ${district} · ${address}`,
           district === 'Iquitos'
-            ? 'El delivery dentro del distrito de Iquitos es gratis; confirmar la dirección y disponibilidad.'
-            : `El delivery en ${district} puede ser gratis en algunas zonas; en otras se cobra comisión. Verificar el costo con la dirección indicada.`,
-          'Por favor, confirmar disponibilidad del delivery y horario de entrega.'
+            ? 'Gratis en Iquitos; coordinar dirección y disponibilidad.'
+            : `Gratis en algunas zonas de ${district}; otras con comisión. Confirmar dirección.`
         ];
 
     const message = [
-      'Hola, quiero coordinar este pedido en YC NICE LADY:',
+      'Hola, deseo pedir:',
       '',
-      lines.join('\n\n'),
+      lines.join('\n'),
       '',
-      `_Total de productos:_ ${formatMoney(total)}`,
+      `Total: ${formatMoney(total)}`,
       ...paymentLines,
-      '',
       ...deliveryLines,
-      'Gracias.'
     ].join('\n');
 
     sendOrderButton.textContent = 'Reservando pedido…';
-    let reservationError = null;
+    await reserveCartStock(entries);
 
-    try {
-      await reserveCartStock(entries);
-    } catch (error) {
-      reservationError = error;
-      console.error('No se pudo reservar el stock antes de abrir WhatsApp:', error);
-    }
+    // La Function registra el pedido pendiente de Finanzas junto con la reserva.
+    cart = {};
+    saveCart();
+    await loadProducts({ loading: false });
+    updateCart();
 
-    if (reservationError) {
-      orderMessage.textContent =
-        'Appwrite no confirmó la reserva. Se abrirá WhatsApp para consultar disponibilidad; no se ha descontado el stock automáticamente.';
-    } else {
-      // La Function registra el pedido pendiente junto con la reserva de stock.
-      cart = {};
-      saveCart();
-      await loadProducts({ loading: false });
-      updateCart();
-    }
-
-    const whatsappText = reservationError
-      ? `${message}\n\n⚠️ La reserva automática de stock no se confirmó. Por favor, confirma la disponibilidad antes de pagar.`
-      : message;
     const whatsappUrl =
-      `https://wa.me/${phone}?text=${encodeURIComponent(whatsappText)}`;
+      `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 
     orderDialog.close();
     dialog.close();

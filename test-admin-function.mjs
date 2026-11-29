@@ -171,11 +171,13 @@ const saleUpdate = await run({
     category: 'yape',
     quantity: 1,
     unit_price: 25,
-    amount: 25
+    amount: 25,
+    analytics_event_id: 'whatsapp-1'
   }
 });
 assert.equal(saleUpdate.status, 200);
 assert.equal(tables.products.get('p1').stock, saleStockBefore);
+assert.equal(tables.analytics.has('whatsapp-1'), true);
 
 failNextFinanceWrite = true;
 const failedPurchase = await run({
