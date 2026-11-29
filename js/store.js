@@ -714,6 +714,40 @@ function addToCart(id, selections = []) {
   return true;
 }
 
+function addProductToCart(product) {
+  if (!product) return;
+
+  const selected = kitSelections.get(product.id) || new Map();
+  const selections = (product.kit_items || [])
+    .filter(item => Number(selected.get(String(item.id)) || 0) > 0)
+    .map(item => ({
+      ...item,
+      quantity: Number(selected.get(String(item.id)))
+    }));
+
+  const unavailable = selections.find(item =>
+    item.accessory_product_id &&
+    Number(
+      products.find(
+        candidate => candidate.id === item.accessory_product_id
+      )?.stock || 0
+    ) < item.quantity
+  );
+
+  if (unavailable) {
+    cartMessage.textContent =
+      `No hay stock suficiente de ${unavailable.accessory_name || unavailable.name}.`;
+
+    renderCart();
+    dialog.showModal();
+    return;
+  }
+
+  addToCart(product.id, selections);
+  renderCart();
+  dialog.showModal();
+}
+
 function loadCachedCatalog() {
   try {
     const cachedProducts = JSON.parse(
@@ -1077,40 +1111,9 @@ grid.addEventListener('click', (event) => {
   const button = event.target.closest('[data-add-product]');
 
   if (button) {
-    const product = products.find(
+    addProductToCart(products.find(
       item => item.id === button.dataset.addProduct
-    );
-
-    const selected = kitSelections.get(product?.id) || new Map();
-
-    const selections = (product?.kit_items || [])
-      .filter(item => Number(selected.get(String(item.id)) || 0) > 0)
-      .map(item => ({
-        ...item,
-        quantity: Number(selected.get(String(item.id)))
-      }));
-
-    const unavailable = selections.find(item =>
-      item.accessory_product_id &&
-      Number(
-        products.find(
-          candidate => candidate.id === item.accessory_product_id
-        )?.stock || 0
-      ) < item.quantity
-    );
-
-    if (unavailable) {
-      cartMessage.textContent =
-        `No hay stock suficiente de ${unavailable.accessory_name || unavailable.name}.`;
-
-      renderCart();
-      dialog.showModal();
-      return;
-    }
-
-    addToCart(button.dataset.addProduct, selections);
-    renderCart();
-    dialog.showModal();
+    ));
   }
 });
 
@@ -1142,9 +1145,13 @@ function openProductPhoto(product) {
   window.catalogueReturnPosition = window.scrollY;
 
   const previewImage = document.querySelector('#previewImage');
+  const previewAdd = document.querySelector('#previewAdd');
 
   previewImage.src = imageUrl(product.image_path);
   previewImage.alt = product.name;
+  previewAdd.dataset.productId = String(product.id);
+  previewAdd.disabled = Number(product.stock) <= 0;
+  previewAdd.textContent = previewAdd.disabled ? 'Sin stock' : 'Agregar';
 
   preview.showModal();
 }
@@ -1199,6 +1206,18 @@ document.querySelector('.preview-close')
 
 document.querySelector('#previewContinue')
   .addEventListener('click', () => preview.close());
+
+document.querySelector('#previewAdd')
+  .addEventListener('click', event => {
+    const product = products.find(
+      item => String(item.id) === event.currentTarget.dataset.productId
+    );
+
+    if (!product) return;
+
+    preview.close();
+    addProductToCart(product);
+  });
 
 preview.addEventListener('close', () => {
   if (Number.isFinite(window.catalogueReturnPosition)) {

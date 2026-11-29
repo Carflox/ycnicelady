@@ -1,5 +1,5 @@
-const VERSION = 'catalog-image-speed-20261128-1';
-const SHELL_CACHE = 'yc-nice-lady-shell-v22-catalog-image-speed';
+const VERSION = 'catalog-preview-add-20261128-1';
+const SHELL_CACHE = 'yc-nice-lady-shell-v23-catalog-preview-add';
 const IMAGE_CACHE = 'yc-nice-lady-images-v4';
 const IMAGE_CACHE_LIMIT = 120;
 
