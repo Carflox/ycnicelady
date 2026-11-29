@@ -46,7 +46,6 @@ const changeAmount = document.querySelector('#changeAmount');
 const yapeNote = document.querySelector('#yapeNote');
 const sendOrderButton = document.querySelector('#sendOrderButton');
 const preview = document.querySelector('#productPreview');
-const priceMax = document.querySelector('#priceMax');
 const productSearch = document.querySelector('#productSearch');
 const networkNotice = document.querySelector('#networkNotice');
 
@@ -773,13 +772,12 @@ function renderProducts() {
 
     return (
       matchesSearch &&
-      Number(product.price) <= Number(priceMax?.value || 500) &&
       (activeCategory === 'all' || categoryFor(product) === activeCategory)
     );
   });
 
   if (productStatusEl && catalogIsFresh) {
-    if (query || activeCategory !== 'all' || Number(priceMax?.value || 500) < 500) {
+    if (query || activeCategory !== 'all') {
       setStatus(`${visibleProducts.length} de ${products.length} productos disponibles`);
     } else {
       const suffix = products.length === 1 ? '' : 's';
@@ -1734,13 +1732,6 @@ document.querySelector('.category-tabs')
 
     renderProducts();
   });
-
-priceMax.addEventListener('input', () => {
-  document.querySelector('#priceMaxLabel').textContent =
-    formatMoney(priceMax.value);
-
-  scheduleSearchRender();
-});
 
 productSearch.addEventListener('input', scheduleSearchRender);
 
