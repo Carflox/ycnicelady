@@ -61,6 +61,240 @@ let catalogIsFresh = false;
 let catalogViewTracked = false;
 const kitSelections = new Map();
 let pendingKitClickTimer = null;
+const deliveryFlameCanvases = Array.from(
+  document.querySelectorAll('.delivery-choice__canvas')
+);
+const prefersReducedMotion = window.matchMedia(
+  '(prefers-reduced-motion: reduce)'
+);
+const deliveryFlameStates = new WeakMap();
+let deliveryFlameFrame = 0;
+let deliveryFlameLastFrame = 0;
+
+function createDeliveryFlameState(width) {
+  const particleCount = Math.max(12, Math.ceil(width / 15));
+
+  return {
+    particles: Array.from({ length: particleCount }, (_, index) => ({
+      x: (index + Math.random()) / particleCount,
+      width: 0.08 + Math.random() * 0.07,
+      base: 0.4 + Math.random() * 0.48,
+      height: 0.5 + Math.random() * 0.48,
+      speed: 0.012 + Math.random() * 0.014,
+      life: Math.random(),
+      phase: Math.random() * Math.PI * 2,
+      sway: 3 + Math.random() * 7
+    })),
+    sparks: Array.from({ length: 7 }, () => ({
+      x: Math.random(),
+      phase: Math.random(),
+      speed: 0.00008 + Math.random() * 0.0001
+    }))
+  };
+}
+
+function renderDeliveryFlames(timestamp) {
+  deliveryFlameFrame = 0;
+
+  if (!orderDialog.open || document.hidden || prefersReducedMotion.matches) return;
+
+  if (timestamp - deliveryFlameLastFrame < 30) {
+    deliveryFlameFrame = window.requestAnimationFrame(renderDeliveryFlames);
+    return;
+  }
+
+  const elapsed = deliveryFlameLastFrame
+    ? Math.min(timestamp - deliveryFlameLastFrame, 50)
+    : 16;
+  deliveryFlameLastFrame = timestamp;
+
+  deliveryFlameCanvases.forEach(canvas => {
+    const bounds = canvas.getBoundingClientRect();
+    const width = bounds.width;
+    const height = bounds.height;
+
+    if (!width || !height) return;
+
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const pixelWidth = Math.round(width * pixelRatio);
+    const pixelHeight = Math.round(height * pixelRatio);
+
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+    }
+
+    const context = canvas.getContext('2d');
+    if (!context) return;
+
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    context.clearRect(0, 0, width, height);
+    context.globalCompositeOperation = 'screen';
+
+    const baseY = height * 0.84;
+    [0.12, 0.5, 0.88].forEach((position, index) => {
+      const glow = context.createRadialGradient(
+        width * position,
+        baseY,
+        0,
+        width * position,
+        baseY,
+        width * (index === 1 ? 0.42 : 0.3)
+      );
+      glow.addColorStop(0, 'rgba(255, 91, 150, 0.25)');
+      glow.addColorStop(1, 'rgba(255, 91, 150, 0)');
+      context.fillStyle = glow;
+      context.fillRect(0, 0, width, height);
+    });
+    context.globalCompositeOperation = 'source-over';
+
+    let state = deliveryFlameStates.get(canvas);
+    if (!state) {
+      state = createDeliveryFlameState(width);
+      deliveryFlameStates.set(canvas, state);
+    }
+
+    state.particles.forEach(particle => {
+      particle.life += particle.speed * (elapsed / 16);
+      if (particle.life >= 1) {
+        particle.life = 0;
+        particle.x = Math.random();
+        particle.base = 0.4 + Math.random() * 0.48;
+        particle.height = 0.5 + Math.random() * 0.48;
+        particle.phase = Math.random() * Math.PI * 2;
+      }
+
+      const life = particle.life;
+      const flameBaseY = height * particle.base;
+      const flameHeight = height * particle.height * (0.25 + life * 0.75);
+      const baseWidth = Math.max(
+        6,
+        width * particle.width * (1 - life * 0.45)
+      );
+      const sway = Math.sin(timestamp * 0.005 + particle.phase) *
+        (particle.sway + life * 5);
+      const tipX = width * particle.x + sway;
+      const tipY = flameBaseY - flameHeight;
+      const alpha = Math.sin(Math.PI * (0.12 + life * 0.88)) * 0.96;
+      const flame = context.createLinearGradient(
+        tipX,
+        tipY,
+        width * particle.x,
+        flameBaseY
+      );
+
+      flame.addColorStop(0, 'rgba(255, 87, 145, 0.32)');
+      flame.addColorStop(0.16, 'rgba(255, 64, 132, 0.8)');
+      flame.addColorStop(0.62, 'rgba(255, 96, 155, 0.96)');
+      flame.addColorStop(1, 'rgba(255, 244, 249, 1)');
+
+      context.globalAlpha = alpha;
+      context.shadowColor = '#ff4d91';
+      context.shadowBlur = 3;
+      context.fillStyle = flame;
+      context.beginPath();
+      context.moveTo(width * particle.x - baseWidth / 2, flameBaseY);
+      context.bezierCurveTo(
+        width * particle.x - baseWidth * 0.82 + sway * 0.15,
+        flameBaseY - flameHeight * 0.25,
+        tipX - baseWidth * 0.22,
+        tipY + flameHeight * 0.25,
+        tipX,
+        tipY
+      );
+      context.bezierCurveTo(
+        tipX + baseWidth * 0.22,
+        tipY + flameHeight * 0.28,
+        width * particle.x + baseWidth * 0.82 + sway,
+        flameBaseY - flameHeight * 0.22,
+        width * particle.x + baseWidth / 2,
+        flameBaseY
+      );
+      context.closePath();
+      context.fill();
+
+      const coreWidth = baseWidth * 0.34;
+      const coreTipY = tipY + flameHeight * 0.28;
+      const core = context.createLinearGradient(
+        tipX,
+        coreTipY,
+        width * particle.x,
+        flameBaseY
+      );
+      core.addColorStop(0, 'rgba(255, 170, 197, 0.18)');
+      core.addColorStop(0.42, 'rgba(255, 202, 220, 0.72)');
+      core.addColorStop(1, 'rgba(255, 250, 252, 1)');
+      context.globalAlpha = alpha * 0.8;
+      context.shadowBlur = 0;
+      context.fillStyle = core;
+      context.beginPath();
+      context.moveTo(width * particle.x - coreWidth / 2, flameBaseY);
+      context.bezierCurveTo(
+        width * particle.x - coreWidth * 0.7,
+        flameBaseY - flameHeight * 0.18,
+        tipX - coreWidth * 0.2,
+        coreTipY + flameHeight * 0.2,
+        tipX,
+        coreTipY
+      );
+      context.bezierCurveTo(
+        tipX + coreWidth * 0.2,
+        coreTipY + flameHeight * 0.2,
+        width * particle.x + coreWidth * 0.7 + sway * 0.45,
+        flameBaseY - flameHeight * 0.18,
+        width * particle.x + coreWidth / 2,
+        flameBaseY
+      );
+      context.closePath();
+      context.fill();
+    });
+
+    state.sparks.forEach(spark => {
+      const rise = (timestamp * spark.speed + spark.phase) % 1;
+      context.globalAlpha = (1 - rise) * 0.85;
+      context.fillStyle = '#fff0f5';
+      context.shadowColor = '#ff70a1';
+      context.shadowBlur = 7;
+      context.beginPath();
+      context.arc(
+        width * spark.x + Math.sin(timestamp * 0.004 + spark.phase) * 5,
+        baseY - rise * height * 0.92,
+        1 + (spark.phase * 2),
+        0,
+        Math.PI * 2
+      );
+      context.fill();
+    });
+
+    context.globalAlpha = 1;
+    context.globalCompositeOperation = 'source-over';
+    context.shadowBlur = 0;
+  });
+
+  deliveryFlameFrame = window.requestAnimationFrame(renderDeliveryFlames);
+}
+
+function startDeliveryFlames() {
+  if (
+    prefersReducedMotion.matches ||
+    !deliveryFlameCanvases.length ||
+    deliveryFlameFrame
+  ) {
+    return;
+  }
+
+  deliveryFlameLastFrame = 0;
+  deliveryFlameFrame = window.requestAnimationFrame(renderDeliveryFlames);
+}
+
+function stopDeliveryFlames() {
+  if (deliveryFlameFrame) {
+    window.cancelAnimationFrame(deliveryFlameFrame);
+  }
+
+  deliveryFlameFrame = 0;
+  deliveryFlameLastFrame = 0;
+}
 
 function setStatus(text) {
   if (productStatusEl) productStatusEl.textContent = text;
@@ -1040,6 +1274,7 @@ function openOrderForm() {
   updatePaymentFields();
   dialog.close();
   orderDialog.showModal();
+  startDeliveryFlames();
 }
 
 async function checkout(event) {
@@ -1443,6 +1678,11 @@ dialog.addEventListener('click', event => {
 });
 
 deliveryDistrict.addEventListener('change', updateDeliveryNote);
+orderDialog.addEventListener('close', stopDeliveryFlames);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopDeliveryFlames();
+  else if (orderDialog.open) startDeliveryFlames();
+});
 orderForm.addEventListener('change', event => {
   if (event.target.name === 'paymentMethod') updatePaymentFields();
   if (event.target.name === 'deliveryMethod') updateDeliveryNote();
