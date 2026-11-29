@@ -33,6 +33,8 @@ const orderDialog = document.querySelector('#orderDialog');
 const orderForm = document.querySelector('#orderForm');
 const orderTotal = document.querySelector('#orderTotal');
 const orderMessage = document.querySelector('#orderMessage');
+const deliveryFields = document.querySelector('#deliveryFields');
+const pickupNote = document.querySelector('#pickupNote');
 const deliveryDistrict = document.querySelector('#deliveryDistrict');
 const otherDistrictField = document.querySelector('#otherDistrictField');
 const otherDistrict = document.querySelector('#otherDistrict');
@@ -204,7 +206,7 @@ async function executeAppwriteFunction(functionId, data = {}, { timeoutMs = 1500
       throw new Error(
         execution?.errors ||
         execution?.logs ||
-        'La Function de Appwrite no terminó correctamente.'
+        `Appwrite no completó la Function (estado: ${execution?.status || 'desconocido'}).`
       );
     }
 
@@ -928,19 +930,31 @@ function getOrderTotal(entries = cartEntries()) {
 }
 
 function updateDeliveryNote() {
+  const deliveryMethod = orderForm.querySelector(
+    'input[name="deliveryMethod"]:checked'
+  )?.value;
   const district = deliveryDistrict.value;
-  otherDistrictField.hidden = district !== 'otro';
-  otherDistrict.required = district === 'otro';
+  const isDelivery = deliveryMethod === 'delivery';
 
-  if (!district) {
+  deliveryFields.hidden = !isDelivery;
+  pickupNote.hidden = deliveryMethod !== 'recojo';
+  deliveryDistrict.required = isDelivery;
+  deliveryAddress.required = isDelivery;
+  otherDistrictField.hidden = district !== 'otro';
+  otherDistrict.required = isDelivery && district === 'otro';
+
+  if (!isDelivery || !district) {
     deliveryNote.textContent =
-      'El delivery se coordinará según tu zona y la disponibilidad.';
+      'Somos un negocio virtual. Puedes recoger tu pedido o solicitar delivery gratis según la zona y dirección. Dentro del distrito de Iquitos es gratis; en algunas zonas de Punchana, San Juan Bautista y Belén también. En otras zonas se cobra una comisión. Verificaremos el costo con la dirección que nos envíes.';
   } else if (district === 'otro') {
     deliveryNote.textContent =
       'El costo del delivery se coordinará según tu zona y disponibilidad.';
+  } else if (district === 'Iquitos') {
+    deliveryNote.textContent =
+      'El delivery dentro del distrito de Iquitos es gratis. Confirma la dirección exacta para coordinar la disponibilidad.';
   } else {
     deliveryNote.textContent =
-      `Delivery gratis en ${district}, sujeto a coordinar la dirección y disponibilidad del repartidor.`;
+      `En algunas zonas de ${district} el delivery es gratis; en otras se cobra una comisión. Verificaremos el costo y la disponibilidad con tu dirección exacta.`;
   }
 }
 
@@ -1021,15 +1035,23 @@ async function checkout(event) {
   const selectedPayment = orderForm.querySelector(
     'input[name="paymentMethod"]:checked'
   )?.value;
-  const district = deliveryDistrict.value === 'otro'
-    ? otherDistrict.value.trim()
-    : deliveryDistrict.value;
-  const address = deliveryAddress.value.trim();
+  const deliveryMethod = orderForm.querySelector(
+    'input[name="deliveryMethod"]:checked'
+  )?.value;
+  const district = deliveryMethod === 'delivery'
+    ? deliveryDistrict.value === 'otro'
+      ? otherDistrict.value.trim()
+      : deliveryDistrict.value
+    : '';
+  const address = deliveryMethod === 'delivery'
+    ? deliveryAddress.value.trim()
+    : '';
   const amountReceived = cashAmount.valueAsNumber;
 
-  if (!selectedPayment || !district || !address) {
+  if (!selectedPayment || !deliveryMethod ||
+      (deliveryMethod === 'delivery' && (!district || !address))) {
     orderMessage.textContent =
-      'Completa el distrito, la dirección y la modalidad de pago.';
+      'Elige recojo o delivery, completa los datos solicitados y selecciona cómo pagar.';
     return;
   }
 
@@ -1038,8 +1060,6 @@ async function checkout(event) {
     return;
   }
 
-  // Se abre la ventana durante el gesto del usuario para evitar bloqueos del navegador.
-  const orderWindow = window.open('', '_blank');
   sendOrderButton.disabled = true;
   sendOrderButton.textContent = 'Confirmando stock…';
   orderMessage.textContent = '';
@@ -1103,14 +1123,21 @@ async function checkout(event) {
           '_Número de Yape:_ 910 800 944',
           'Enviaré el comprobante por este chat.'
         ];
-    const deliveryLine = [
-      'Iquitos',
-      'Punchana',
-      'Belén',
-      'San Juan Bautista'
-    ].includes(district)
-      ? `Delivery gratis para ${district}, sujeto a disponibilidad y coordinación de la dirección.`
-      : 'Costo del delivery por coordinar según zona y disponibilidad.';
+    const deliveryLines = deliveryMethod === 'recojo'
+      ? [
+          '_Modalidad de entrega:_ Recojo',
+          '_Punto de referencia:_ Luis Quintanilla',
+          'Por favor, enviarme por este chat la dirección exacta para recoger.'
+        ]
+      : [
+          '_Modalidad de entrega:_ Delivery',
+          `_Distrito:_ ${district}`,
+          `_Dirección y referencia:_ ${address}`,
+          district === 'Iquitos'
+            ? 'El delivery dentro del distrito de Iquitos es gratis; confirmar la dirección y disponibilidad.'
+            : `El delivery en ${district} puede ser gratis en algunas zonas; en otras se cobra comisión. Verificar el costo con la dirección indicada.`,
+          'Por favor, confirmar disponibilidad del delivery y horario de entrega.'
+        ];
 
     const message = [
       'Hola, quiero coordinar este pedido en YC NICE LADY:',
@@ -1120,38 +1147,45 @@ async function checkout(event) {
       `_Total de productos:_ ${formatMoney(total)}`,
       ...paymentLines,
       '',
-      `_Distrito:_ ${district}`,
-      `_Dirección y referencia:_ ${address}`,
-      deliveryLine,
-      'Por favor, confirmar disponibilidad del delivery y el horario de entrega.',
+      ...deliveryLines,
       'Gracias.'
     ].join('\n');
 
     sendOrderButton.textContent = 'Reservando pedido…';
-    await reserveCartStock(entries);
+    let reservationError = null;
 
-    // La Function registra el pedido pendiente junto con la reserva de stock.
-    cart = {};
-    saveCart();
+    try {
+      await reserveCartStock(entries);
+    } catch (error) {
+      reservationError = error;
+      console.error('No se pudo reservar el stock antes de abrir WhatsApp:', error);
+    }
 
-    await loadProducts({ loading: false });
-    updateCart();
+    if (reservationError) {
+      orderMessage.textContent =
+        'Appwrite no confirmó la reserva. Se abrirá WhatsApp para consultar disponibilidad; no se ha descontado el stock automáticamente.';
+    } else {
+      // La Function registra el pedido pendiente junto con la reserva de stock.
+      cart = {};
+      saveCart();
+      await loadProducts({ loading: false });
+      updateCart();
+    }
+
+    const whatsappText = reservationError
+      ? `${message}\n\n⚠️ La reserva automática de stock no se confirmó. Por favor, confirma la disponibilidad antes de pagar.`
+      : message;
+    const whatsappUrl =
+      `https://wa.me/${phone}?text=${encodeURIComponent(whatsappText)}`;
+
     orderDialog.close();
     dialog.close();
 
-    const whatsappUrl =
-      `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
-
-    if (orderWindow) {
-      orderWindow.location.replace(whatsappUrl);
-    } else {
-      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
-    }
+    window.location.assign(whatsappUrl);
   } catch (error) {
     console.error('No se pudo confirmar el pedido:', error);
     orderMessage.textContent = error.message ||
       'No pudimos reservar el pedido. Inténtalo nuevamente.';
-    orderWindow?.close();
   } finally {
     sendOrderButton.disabled = false;
     sendOrderButton.textContent = 'Continuar por WhatsApp ↗';
@@ -1413,6 +1447,7 @@ dialog.addEventListener('click', event => {
 deliveryDistrict.addEventListener('change', updateDeliveryNote);
 orderForm.addEventListener('change', event => {
   if (event.target.name === 'paymentMethod') updatePaymentFields();
+  if (event.target.name === 'deliveryMethod') updateDeliveryNote();
 });
 cashAmount.addEventListener('input', updateCashChange);
 

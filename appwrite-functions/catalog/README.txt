@@ -34,4 +34,4 @@ The Finance and Analytics environment variables currently point to the same tabl
 
 The public checkout reserves stock in the Products table before opening WhatsApp. In Finance, confirming a pending WhatsApp item records revenue without subtracting stock again. Dismissing an unconfirmed pending item restores its reserved quantity. An inventory expense updates stock only when a specific product and received quantity are selected.
 
-The analytics table must be configured before public orders are enabled. A WhatsApp order is only redirected after its reservation and pending event are both saved; if event saving fails, the Function attempts to restore the reserved stock and returns an error.
+The analytics table should be configured so public orders can reserve stock and register their pending event. If automatic reservation fails, the storefront still opens WhatsApp with a warning that availability must be confirmed manually; the cart is retained and stock is not assumed to be reserved. If event saving fails after reservation, the Function attempts to restore the reserved stock and returns an error.

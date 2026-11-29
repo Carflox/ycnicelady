@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://sfo.cloud.appwrite.io">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=order-checkout-20261129-1">
+<link rel="stylesheet" href="css/style.css?v=pickup-delivery-checkout-20261129-1">
 <link rel="icon" type="image/png" href="img/logo-transparent.png?v=20261122-1">
 <link rel="manifest" href="manifest.webmanifest">
 
@@ -214,30 +214,50 @@
 
     <p class="order-total">Total de productos <strong id="orderTotal">S/ 0.00</strong></p>
 
-    <label class="order-field" for="deliveryDistrict">
-      Distrito
-      <select id="deliveryDistrict" name="district" required>
-        <option value="">Selecciona tu distrito</option>
-        <option value="Iquitos">Iquitos</option>
-        <option value="Punchana">Punchana</option>
-        <option value="Belén">Belén</option>
-        <option value="San Juan Bautista">San Juan Bautista</option>
-        <option value="otro">Otro distrito</option>
-      </select>
-    </label>
+    <fieldset class="delivery-fieldset">
+      <legend>¿Cómo deseas recibir tu pedido?</legend>
+      <div class="delivery-options">
+        <label class="delivery-choice">
+          <input type="radio" name="deliveryMethod" value="recojo" required>
+          <span>Recoger</span>
+        </label>
+        <label class="delivery-choice">
+          <input type="radio" name="deliveryMethod" value="delivery" required>
+          <span>Delivery</span>
+        </label>
+      </div>
+    </fieldset>
 
-    <label class="order-field" id="otherDistrictField" for="otherDistrict" hidden>
-      Escribe tu distrito
-      <input id="otherDistrict" name="otherDistrict" type="text" maxlength="80" autocomplete="address-level2">
-    </label>
+    <p class="pickup-note" id="pickupNote" hidden>
+      Somos un negocio virtual. Para recojo, la ubicación completa se coordinará por WhatsApp. Referencia: Luis Quintanilla.
+    </p>
 
-    <label class="order-field" for="deliveryAddress">
-      Dirección exacta y referencia
-      <textarea id="deliveryAddress" name="address" rows="2" maxlength="240" required autocomplete="street-address" placeholder="Calle, número, referencia o ubicación"></textarea>
-    </label>
+    <div class="delivery-fields" id="deliveryFields" hidden>
+      <label class="order-field" for="deliveryDistrict">
+        Distrito
+        <select id="deliveryDistrict" name="district">
+          <option value="">Selecciona tu distrito</option>
+          <option value="Iquitos">Iquitos</option>
+          <option value="Punchana">Punchana</option>
+          <option value="Belén">Belén</option>
+          <option value="San Juan Bautista">San Juan Bautista</option>
+          <option value="otro">Otro distrito</option>
+        </select>
+      </label>
+
+      <label class="order-field" id="otherDistrictField" for="otherDistrict" hidden>
+        Escribe tu distrito
+        <input id="otherDistrict" name="otherDistrict" type="text" maxlength="80" autocomplete="address-level2">
+      </label>
+
+      <label class="order-field" for="deliveryAddress">
+        Dirección exacta y referencia
+        <textarea id="deliveryAddress" name="address" rows="2" maxlength="240" autocomplete="street-address" placeholder="Calle, número, referencia o ubicación"></textarea>
+      </label>
+    </div>
 
     <p class="delivery-note" id="deliveryNote" aria-live="polite">
-      El delivery se coordinará según tu zona y la disponibilidad.
+      Somos un negocio virtual. Puedes recoger tu pedido o solicitar delivery gratis según la zona y dirección. Dentro del distrito de Iquitos es gratis; en algunas zonas de Punchana, San Juan Bautista y Belén también. En otras zonas se cobra una comisión. Verificaremos el costo con la dirección que nos envíes.
     </p>
 
     <fieldset class="payment-fieldset">
@@ -457,9 +477,9 @@
 </footer>
 
 <!-- Scripts independientes del HTML y gestionados por el proyecto -->
-<script src="js/config.js?v=order-checkout-20261129-1" defer></script>
-<script src="js/script.js?v=order-checkout-20261129-1" defer></script>
-<script src="js/store.js?v=order-checkout-20261129-1" defer></script>
+<script src="js/config.js?v=pickup-delivery-checkout-20261129-1" defer></script>
+<script src="js/script.js?v=pickup-delivery-checkout-20261129-1" defer></script>
+<script src="js/store.js?v=pickup-delivery-checkout-20261129-1" defer></script>
 
 </body>
 </html>
