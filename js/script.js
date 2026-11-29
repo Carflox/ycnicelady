@@ -37,6 +37,11 @@
   function updateScrollLocation() {
     scrollFrame = 0;
 
+    if (window.location.hash.startsWith("#producto/")) {
+      setActiveLink("productos");
+      return;
+    }
+
     const headerHeight = document.querySelector(".header")?.offsetHeight || 0;
     const marker = window.scrollY + headerHeight +
       Math.min(window.innerHeight * 0.3, 240);

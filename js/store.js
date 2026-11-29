@@ -59,6 +59,9 @@ let products = [];
 let cart = loadCart();
 let catalogIsFresh = false;
 let catalogViewTracked = false;
+let previewReturnHash = '';
+let activePreviewProductId = null;
+let previewClosedByNavigation = false;
 const kitSelections = new Map();
 let pendingKitClickTimer = null;
 const deliveryFlameCanvases = Array.from(
@@ -678,6 +681,41 @@ function normalizeSearchText(value = '') {
     .trim();
 }
 
+function productSlug(name = '') {
+  return normalizeSearchText(name)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'producto';
+}
+
+function productHash(product) {
+  const id = encodeURIComponent(String(product.id));
+  const slug = productSlug(product.name);
+  return `#producto/${id}/${slug}`;
+}
+
+function productIdFromHash(hash = window.location.hash) {
+  const match = /^#producto\/([^/]+)(?:\/[^/]*)?$/.exec(hash);
+  if (!match) return null;
+
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+}
+
+function setLocationHash(hash, replace = false) {
+  const url = new URL(window.location.href);
+  url.hash = hash;
+
+  const method = replace ? 'replaceState' : 'pushState';
+  window.history[method](
+    window.history.state,
+    '',
+    `${url.pathname}${url.search}${url.hash}`
+  );
+}
+
 let searchRenderTimer = null;
 
 function scheduleSearchRender() {
@@ -1136,7 +1174,10 @@ async function loadProducts({ loading = true } = {}) {
   }
 
   if (!navigator.onLine) {
-    if (loadCachedCatalog()) return false;
+    if (loadCachedCatalog()) {
+      syncProductPreviewToLocation();
+      return false;
+    }
 
     showCatalogueProblem(
       'No hay conexión a internet.',
@@ -1166,6 +1207,7 @@ async function loadProducts({ loading = true } = {}) {
       if (networkNotice) networkNotice.hidden = true;
 
       updateCart();
+      syncProductPreviewToLocation();
       return true;
     } catch (error) {
       lastError = error;
@@ -1179,7 +1221,10 @@ async function loadProducts({ loading = true } = {}) {
 
   console.error('No se pudo cargar el catálogo:', lastError);
 
-  if (loadCachedCatalog()) return false;
+  if (loadCachedCatalog()) {
+    syncProductPreviewToLocation();
+    return false;
+  }
 
   showCatalogueProblem(
     'No pudimos conectar con el catálogo.',
@@ -1585,12 +1630,7 @@ grid.addEventListener('dblclick', event => {
   if (accessory) openProductPhoto(accessory);
 });
 
-function openProductPhoto(product) {
-  if (!product) return;
-
-  trackStoreEvent('product_view', { product });
-  window.catalogueReturnPosition = window.scrollY;
-
+function updateProductPreview(product) {
   const previewImage = document.querySelector('#previewImage');
   const previewAdd = document.querySelector('#previewAdd');
 
@@ -1599,8 +1639,64 @@ function openProductPhoto(product) {
   previewAdd.dataset.productId = String(product.id);
   previewAdd.disabled = Number(product.stock) <= 0;
   previewAdd.textContent = previewAdd.disabled ? 'Sin stock' : 'Agregar';
+}
 
+function openProductPhoto(product, { fromLocation = false } = {}) {
+  if (!product) return;
+
+  if (fromLocation) {
+    previewReturnHash = '#productos';
+    const productsSection = document.querySelector('#productos');
+    const headerHeight = document.querySelector('.header')?.offsetHeight || 0;
+
+    if (productsSection) {
+      const top = productsSection.getBoundingClientRect().top +
+        window.scrollY - headerHeight;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
+    }
+  } else {
+    previewReturnHash = /^#(?:inicio|productos|pagos|contactar)$/.test(
+      window.location.hash
+    ) ? window.location.hash : '#productos';
+
+    setLocationHash(productHash(product));
+  }
+
+  activePreviewProductId = String(product.id);
+  trackStoreEvent('product_view', { product });
+  window.catalogueReturnPosition = window.scrollY;
+
+  updateProductPreview(product);
   preview.showModal();
+}
+
+function syncProductPreviewToLocation() {
+  const productId = productIdFromHash();
+
+  if (!productId) {
+    if (preview.open) {
+      previewClosedByNavigation = true;
+      preview.close();
+    }
+    return;
+  }
+
+  const product = products.find(item => String(item.id) === productId);
+  if (!product) {
+    if (catalogIsFresh) {
+      console.warn('El producto del enlace ya no está disponible en el catálogo.');
+      setLocationHash('#productos', true);
+      setStatus('El producto de este enlace ya no está disponible.');
+    }
+    return;
+  }
+
+  if (preview.open && activePreviewProductId === productId) {
+    updateProductPreview(product);
+    return;
+  }
+
+  openProductPhoto(product, { fromLocation: true });
 }
 
 function updateKitCard(product) {
@@ -1667,13 +1763,27 @@ document.querySelector('#previewAdd')
   });
 
 preview.addEventListener('close', () => {
-  if (Number.isFinite(window.catalogueReturnPosition)) {
+  if (!previewClosedByNavigation && productIdFromHash()) {
+    setLocationHash(previewReturnHash || '#productos', true);
+  }
+
+  if (
+    !previewClosedByNavigation &&
+    Number.isFinite(window.catalogueReturnPosition)
+  ) {
     window.scrollTo({
       top: window.catalogueReturnPosition,
       behavior: 'instant'
     });
   }
+
+  previewClosedByNavigation = false;
+  previewReturnHash = '';
+  activePreviewProductId = null;
 });
+
+window.addEventListener('popstate', syncProductPreviewToLocation);
+window.addEventListener('hashchange', syncProductPreviewToLocation);
 
 preview.addEventListener('click', event => {
   if (event.target === preview) preview.close();
@@ -1819,6 +1929,7 @@ async function startPublicStore() {
   }
 
   const cached = loadCachedCatalog();
+  if (cached) syncProductPreviewToLocation();
   await loadProducts({ loading: !cached });
 }
 
