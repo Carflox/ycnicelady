@@ -32,6 +32,8 @@ This function returns active product rows only and exposes no supplier/cost_pric
 
 The Finance and Analytics environment variables currently point to the same table. That table must contain the union of Finance and Analytics attributes documented in `appwrite-functions/admin/README.md`; fields specific to one record type must be optional.
 
+If checkout reports `Unknown attribute: "event_type"`, run `node scripts/migrate-appwrite-finance-analytics.mjs` from the repository root. This additive migration creates missing optional columns in the shared table without changing existing rows. The migration API key needs TablesDB column-write permission.
+
 The public checkout reserves stock in the Products table before opening WhatsApp. In Finance, confirming a pending WhatsApp item records revenue without subtracting stock again. Dismissing an unconfirmed pending item restores its reserved quantity. An inventory expense updates stock only when a specific product and received quantity are selected.
 
 The analytics table should be configured so public orders can reserve stock and register their pending event. If automatic reservation fails, the storefront still opens WhatsApp with a warning that availability must be confirmed manually; the cart is retained and stock is not assumed to be reserved. If event saving fails after reservation, the Function attempts to restore the reserved stock and returns an error.
