@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 
 const PAGE_SIZE = 100;
 const MAX_PAGES = 20;
+const DEFAULT_ANALYTICS_TABLE_ID = '6b04881e00088a054f27';
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -21,7 +22,8 @@ function getConfig() {
     key: process.env.APPWRITE_API_KEY,
     database: process.env.APPWRITE_DATABASE_ID,
     table: process.env.APPWRITE_PRODUCTS_TABLE_ID,
-    analyticsTable: process.env.APPWRITE_ANALYTICS_TABLE_ID
+    analyticsTable:
+      process.env.APPWRITE_ANALYTICS_TABLE_ID || DEFAULT_ANALYTICS_TABLE_ID
   };
 
   if (!config.project || !config.key || !config.database || !config.table) {

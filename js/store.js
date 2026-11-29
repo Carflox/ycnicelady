@@ -212,22 +212,43 @@ async function executeAppwriteFunction(functionId, data = {}, { timeoutMs = 1500
       throw new Error(execution?.message || `Appwrite respondió ${response.status}.`);
     }
 
-    if (String(execution?.status).toLowerCase() !== 'completed') {
-      throw new Error(
-        execution?.errors ||
-        execution?.logs ||
-        `Appwrite no completó la Function (estado: ${execution?.status || 'desconocido'}).`
-      );
-    }
-
-    let body = execution.responseBody;
+    let body = execution?.responseBody;
 
     if (typeof body === 'string' && body.trim()) {
       try {
         body = JSON.parse(body);
       } catch {
-        // La respuesta puede ser texto plano.
+        // La respuesta de la Function también puede ser texto plano.
       }
+    }
+
+    if (String(execution?.status).toLowerCase() !== 'completed') {
+      const details = [
+        execution?.errors,
+        execution?.logs,
+        body?.message,
+        body?.error,
+        typeof body === 'string' ? body : ''
+      ]
+        .map(value => Array.isArray(value)
+          ? value.join('\n').trim()
+          : typeof value === 'string'
+            ? value.trim()
+            : '')
+        .filter(Boolean)
+        .join(' · ')
+        .slice(0, 500);
+      const responseCode = Number(execution?.responseStatusCode);
+      const executionId = execution?.$id
+        ? ` ID de ejecución: ${execution.$id}.`
+        : '';
+      const nextStep = details
+        ? ` Detalle: ${details}.`
+        : ' Revisa Functions > Executions/Logs en Appwrite.';
+
+      throw new Error(
+        `Appwrite no completó la Function (estado: ${execution?.status || 'desconocido'}${responseCode >= 400 ? `, HTTP ${responseCode}` : ''}).${nextStep}${executionId}`
+      );
     }
 
     const code = Number(execution.responseStatusCode || 200);

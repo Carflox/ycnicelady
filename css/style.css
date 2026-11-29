@@ -346,6 +346,18 @@ footer{padding:25px 6%;background:#3e2932;color:#e9d8de;text-align:center;font-s
 .order-field input,.order-field select,.order-field textarea{box-sizing:border-box;width:100%;min-height:44px;border:1px solid #e8cbd5;border-radius:11px;padding:10px 12px;color:var(--text);background:#fff;font:inherit;font-weight:500}
 .order-field textarea{min-height:74px;resize:vertical}
 .order-field input:focus,.order-field select:focus,.order-field textarea:focus{outline:2px solid rgba(143,83,105,.25);border-color:var(--rose-dark)}
+.delivery-fieldset{min-width:0;margin:0;padding:0;border:0}
+.delivery-fieldset legend{margin-bottom:9px;color:var(--text);font-size:.92rem;font-weight:800}
+.delivery-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.delivery-choice{position:relative;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:9px;min-width:0;min-height:62px;padding:12px;border:1px solid #edc8d4;border-radius:15px;color:#805264;background:linear-gradient(145deg,#fff 15%,#fff7f9);font-weight:800;cursor:pointer;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease,background .18s ease}
+.delivery-choice input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;clip-path:inset(50%)}
+.delivery-choice__flame{display:inline-grid;flex:0 0 23px;place-items:center;width:23px;height:26px;color:#e67a9c;filter:drop-shadow(0 3px 4px rgba(230,122,156,.22));animation:pink-flame-flicker 1.8s ease-in-out infinite alternate}
+.delivery-choice__flame svg{display:block;width:100%;height:100%;fill:currentColor}
+.delivery-choice:has(input:checked){transform:translateY(-1px);border-color:#d66b8d;color:#914a64;background:linear-gradient(145deg,#fff9fb,#ffeaf1);box-shadow:0 0 0 2px rgba(214,107,141,.13),0 7px 18px rgba(143,83,105,.09)}
+.delivery-choice:has(input:focus-visible){outline:3px solid rgba(214,107,141,.32);outline-offset:3px}
+.delivery-choice:has(input:checked) .delivery-choice__flame{color:#d64e7c}
+@keyframes pink-flame-flicker{from{transform:rotate(-5deg) scale(.96)}to{transform:rotate(5deg) scale(1.05)}}
+@media(prefers-reduced-motion:reduce){.delivery-choice,.delivery-choice__flame{animation:none;transition:none}}
 .payment-fieldset{min-width:0;margin:0;padding:0;border:0}
 .payment-fieldset legend{margin-bottom:8px;color:var(--text);font-size:.9rem;font-weight:800}
 .payment-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
