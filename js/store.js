@@ -393,9 +393,45 @@ function imageUrl(path) {
   return `${APPWRITE_ENDPOINT.replace(/\/$/, '')}/storage/buckets/${encodeURIComponent(PRODUCTS_BUCKET)}/files/${encodeURIComponent(fileId)}/view?${query}`;
 }
 
-const shortPhotoMatch = /^#f=([a-zA-Z0-9._-]{1,128})$/.exec(window.location.hash);
+function encodeShortPhotoId(fileId) {
+  if (!/^[0-9a-f]{24}$/.test(fileId)) return fileId;
+
+  try {
+    const bytes = fileId.match(/.{2}/g)
+      .map(byte => String.fromCharCode(Number.parseInt(byte, 16)))
+      .join('');
+
+    return `~${btoa(bytes)
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/g, '')}`;
+  } catch {
+    return fileId;
+  }
+}
+
+function decodeShortPhotoId(fileId) {
+  if (!fileId.startsWith('~')) return fileId;
+
+  const encoded = fileId.slice(1);
+  if (!/^[a-zA-Z0-9_-]{16}$/.test(encoded)) return '';
+
+  try {
+    const bytes = atob(encoded.replace(/-/g, '+').replace(/_/g, '/'));
+    if (bytes.length !== 12) return '';
+
+    return Array.from(bytes, byte =>
+      byte.charCodeAt(0).toString(16).padStart(2, '0')
+    ).join('');
+  } catch {
+    return '';
+  }
+}
+
+const shortPhotoMatch = /^#f=([a-zA-Z0-9._~-]{1,128})$/.exec(window.location.hash);
 if (shortPhotoMatch) {
-  const target = imageUrl(shortPhotoMatch[1]);
+  const fileId = decodeShortPhotoId(shortPhotoMatch[1]);
+  const target = fileId ? imageUrl(fileId) : '';
   if (target) window.location.replace(target);
 }
 
@@ -546,7 +582,7 @@ async function executeAppwriteFunction(functionId, data = {}, { timeoutMs = 1500
 function shortProductPhotoUrl(product) {
   const fileId = productImageFileId(product?.image_path);
   return fileId
-    ? `${window.location.origin}/#f=${encodeURIComponent(fileId)}`
+    ? `${window.location.origin}/#f=${encodeURIComponent(encodeShortPhotoId(fileId))}`
     : '';
 }
 
@@ -1452,38 +1488,41 @@ async function checkout(event) {
             item.name + (item.quantity > 1 ? ' ×' + item.quantity : '')
           )
           .join(' + ');
+        const price = quantity > 1
+          ? `${formatMoney(unitPrice)} c/u = ${formatMoney(unitPrice * quantity)}`
+          : formatMoney(unitPrice);
 
         return [
-          `${quantity}× ${product.name}${addOns ? ` (+ ${addOns})` : ''} — ${formatMoney(unitPrice)} c/u · ${formatMoney(unitPrice * quantity)}`,
-          `Foto: ${photo || 'no disponible'}`
+          `• ${quantity} × ${product.name}${addOns ? ` (+ ${addOns})` : ''} — ${price}`,
+          photo ? `Foto: ${photo}` : ''
         ].filter(Boolean).join('\n');
       }
     );
 
     const paymentLines = selectedPayment === 'efectivo'
-      ? [`Pago: efectivo ${formatMoney(amountReceived)} · vuelto ${formatMoney(amountReceived - total)}`]
-      : [
-          'Pago: Yape 910 800 944 · enviaré el comprobante por este chat.'
-        ];
+      ? [
+          'Pago elegido: Efectivo',
+          `Pagaré con ${formatMoney(amountReceived)} · vuelto esperado ${formatMoney(amountReceived - total)}`
+        ]
+      : ['Pago elegido: Yape'];
     const deliveryLines = deliveryMethod === 'recojo'
       ? [
-          'Entrega: recojo · Luis Quintanilla; coordinar dirección por este chat.'
+          'Entrega: Recojo · referencia: Luis Quintanilla'
         ]
       : [
-          `Entrega: delivery · ${district} · ${address}`,
-          district === 'Iquitos'
-            ? 'Gratis en Iquitos; coordinar dirección y disponibilidad.'
-            : `Gratis en algunas zonas de ${district}; otras con comisión. Confirmar dirección.`
+          `Entrega: Delivery · ${district} · ${address}`,
+          'Agradeceré confirmar el costo del envío.'
         ];
 
     const message = [
-      'Hola, deseo pedir:',
+      'Hola, quisiera confirmar la disponibilidad de este pedido:',
       '',
       lines.join('\n'),
       '',
       `Total: ${formatMoney(total)}`,
       ...paymentLines,
       ...deliveryLines,
+      'Gracias.'
     ].join('\n');
 
     sendOrderButton.textContent = 'Reservando pedido…';

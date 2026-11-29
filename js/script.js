@@ -37,7 +37,11 @@
   function updateScrollLocation() {
     scrollFrame = 0;
 
-    if (window.location.hash.startsWith("#producto/")) {
+    const hash = window.location.hash;
+
+    if (hash.startsWith("#f=")) return;
+
+    if (hash.startsWith("#producto/")) {
       setActiveLink("productos");
       return;
     }

@@ -1,5 +1,5 @@
-const VERSION = 'remove-price-filter-v1';
-const SHELL_CACHE = 'yc-nice-lady-shell-v36-remove-price-filter';
+const VERSION = 'whatsapp-order-message-v1';
+const SHELL_CACHE = 'yc-nice-lady-shell-v37-whatsapp-order-message';
 const IMAGE_CACHE = 'yc-nice-lady-images-v4';
 const IMAGE_CACHE_LIMIT = 120;
 
