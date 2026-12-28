@@ -711,7 +711,7 @@ productForm.addEventListener('submit', async event => {
 
 const emptyChart = '<p class="chart-empty">Aún no hay datos.</p>';
 
-function barsSvg(values, labels, color = '#8f5369') {
+function barsSvg(values, labels, color = '#8f5369', fitContainer = false) {
     if (!values.some(Boolean)) return emptyChart;
 
     const width = 480;
@@ -720,7 +720,7 @@ function barsSvg(values, labels, color = '#8f5369') {
     const max = Math.max(1, ...values);
     const step = Math.ceil(values.length / 12);
 
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" style="width:100%;height:auto">${values.map((count, index) => {
+    return `<svg viewBox="0 0 ${width} ${height}" role="img"${fitContainer ? ' preserveAspectRatio="none"' : ''} style="width:100%;height:auto">${values.map((count, index) => {
       const barHeight = Math.round((count / max) * (height - 40));
       const x = index * barWidth;
 
@@ -757,8 +757,8 @@ function pieChart(items) {
         return slice;
     });
 
-    return `<div class="pie-layout" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
-    <div class="pie-chart" role="img" style="width:140px;height:140px;border-radius:50%;background:conic-gradient(${slices.join(',')})"></div>
+    return `<div class="pie-layout">
+    <div class="pie-chart" role="img" style="background:conic-gradient(${slices.join(',')})"></div>
         <ul class="pie-legend" style="list-style:none;margin:0;padding:0">${items.map(item =>
         `<li><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${item.color};margin-right:6px"></span>${escapeHtml(item.label)}: <strong>${escapeHtml(item.text ?? item.value)}</strong></li>`).join('')}</ul>
     </div>`;
@@ -1461,8 +1461,8 @@ async function loadFinance() {
 
     const labels = Array.from({ length: 24 }, (_, hour) => `${hour}h`);
 
-    $('cartHourChart').innerHTML = barsSvg(perHour(carts), labels);
-    $('whatsappHourChart').innerHTML = barsSvg(perHour(clicks), labels, '#4c8f69');
+    $('cartHourChart').innerHTML = barsSvg(perHour(carts), labels, '#8f5369', true);
+    $('whatsappHourChart').innerHTML = barsSvg(perHour(clicks), labels, '#4c8f69', true);
     $('interactionChart').innerHTML = pieChart([
         { label: 'Visitas al catálogo', value: catalogViews.length, color: '#d99eaf' },
         { label: 'Vistas de productos', value: sumQuantity(views), color: '#8f5369' },
