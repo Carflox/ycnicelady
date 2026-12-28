@@ -601,22 +601,6 @@ function showCatalogueProblem(title, message) {
     .addEventListener('click', () => loadProducts());
 }
 
-function stockLabel(stock) {
-  if (stock <= 0) {
-    return '<span class="stock-badge out">Agotado</span>';
-  }
-
-  if (stock === 1) {
-    return '<span class="stock-badge low">Última unidad</span>';
-  }
-
-  if (stock <= 5) {
-    return `<span class="stock-badge low">Quedan ${stock}</span>`;
-  }
-
-  return `<span class="stock-badge">Stock: ${stock}</span>`;
-}
-
 function getCartQuantity(id) {
   return Number(cart[id] || 0);
 }
@@ -912,7 +896,6 @@ function renderProducts() {
         </button>
 
         <div class="product-info">
-          ${stockLabel(product.stock)}
           <h3>${escapeHtml(product.name)}</h3>
           <p class="product-description">
             ${escapeHtml(product.description || 'Sin descripción.')}
@@ -926,7 +909,7 @@ function renderProducts() {
               data-add-product="${product.id}"
               ${isOut ? 'disabled' : ''}
             >
-              ${isOut ? 'Sin stock' : 'Agregar'}
+              Agregar
             </button>
           </div>
         </div>
@@ -1023,7 +1006,7 @@ function renderCart() {
               ${selectedNames ? ` + ${escapeHtml(selectedNames)}` : ''}
             </h3>
             <p>
-              ${formatMoney(unitPrice)} c/u · Disponible: ${product.stock}
+              ${formatMoney(unitPrice)} c/u
             </p>
           </div>
 
@@ -1115,7 +1098,7 @@ function addToCart(id, selections = []) {
 }
 
 function addProductToCart(product) {
-  if (!product) return;
+  if (!product || Number(product.stock) <= 0) return false;
 
   const selected = kitSelections.get(product.id) || new Map();
   const selections = (product.kit_items || [])
@@ -1146,6 +1129,7 @@ function addProductToCart(product) {
   addToCart(product.id, selections);
   renderCart();
   dialog.showModal();
+  return true;
 }
 
 function loadCachedCatalog() {
@@ -1639,7 +1623,7 @@ grid.addEventListener('click', (event) => {
 
   const button = event.target.closest('[data-add-product]');
 
-  if (button) {
+  if (button && !button.disabled) {
     addProductToCart(products.find(
       item => item.id === button.dataset.addProduct
     ));
@@ -1675,7 +1659,7 @@ function updateProductPreview(product) {
   previewImage.alt = product.name;
   previewAdd.dataset.productId = String(product.id);
   previewAdd.disabled = Number(product.stock) <= 0;
-  previewAdd.textContent = previewAdd.disabled ? 'Sin stock' : 'Agregar';
+  previewAdd.textContent = 'Agregar';
 }
 
 function openProductPhoto(product, { fromLocation = false } = {}) {
@@ -1786,7 +1770,7 @@ document.querySelector('#previewAdd')
       item => String(item.id) === event.currentTarget.dataset.productId
     );
 
-    if (!product) return;
+    if (!product || event.currentTarget.disabled) return;
 
     preview.close();
     addProductToCart(product);
