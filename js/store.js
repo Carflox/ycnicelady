@@ -73,35 +73,19 @@ const deliveryFlameStates = new WeakMap();
 const deliveryFlameFrames = new WeakMap();
 
 function createDeliveryFlameState(width, height) {
-  const particleCount = Math.max(12, Math.ceil(width / 29));
-
   return {
     width,
     height,
     lastFrame: 0,
-    particles: Array.from({ length: particleCount }, (_, index) => {
-      const side = index % 5 === 0;
-      const edgeX = index % 2 ? 0.025 : 0.975;
-
-      return {
-        side,
-        edgeX,
-        x: side ? edgeX : 0.035 + ((index + Math.random() * 0.75) / particleCount) * 0.93,
-        base: side ? 0.3 + Math.random() * 0.48 : 0.79 + Math.random() * 0.17,
-        width: 0.07 + Math.random() * 0.1,
-        height: side ? 0.32 + Math.random() * 0.34 : 0.38 + Math.random() * 0.58,
-        speed: 0.009 + Math.random() * 0.019,
-        life: Math.random(),
-        phase: Math.random() * Math.PI * 2,
-        sway: 4 + Math.random() * 9
-      };
-    }),
-    sparks: Array.from({ length: Math.max(8, Math.ceil(width / 22)) }, () => ({
-      x: 0.06 + Math.random() * 0.88,
-      life: Math.random(),
-      speed: 0.012 + Math.random() * 0.022,
-      phase: Math.random() * Math.PI * 2,
-      size: 0.8 + Math.random() * 1.4
+    tongues: Array.from({ length: Math.max(14, Math.ceil(width / 13)) }, (_, index) => ({
+      position: (index + 0.5) / Math.max(14, Math.ceil(width / 13)),
+      phase: index * 0.73,
+      strength: 0.72 + (index % 4) * 0.09
+    })),
+    sideTongues: Array.from({ length: 5 }, (_, index) => ({
+      position: (index + 1) / 6,
+      phase: index * 1.17,
+      strength: 0.76 + (index % 3) * 0.1
     }))
   };
 }
@@ -153,164 +137,115 @@ function renderDeliveryFlames(canvas, timestamp) {
 
   context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   context.clearRect(0, 0, width, height);
-  context.globalCompositeOperation = 'screen';
-
-  const baseY = height * 0.86;
-  [0.08, 0.5, 0.92].forEach((position, index) => {
-    const glow = context.createRadialGradient(
-      width * position,
-      baseY,
-      0,
-      width * position,
-      baseY,
-      width * (index === 1 ? 0.48 : 0.34)
-    );
-    glow.addColorStop(0, 'rgba(255, 40, 135, 0.2)');
-    glow.addColorStop(0.5, 'rgba(255, 74, 160, 0.07)');
-    glow.addColorStop(1, 'rgba(255, 91, 150, 0)');
-    context.fillStyle = glow;
-    context.fillRect(0, 0, width, height);
-  });
   context.globalCompositeOperation = 'source-over';
 
-  state.particles.forEach(particle => {
-    particle.life += particle.speed * (elapsed / 16);
-    if (particle.life >= 1) {
-      particle.life = 0;
-      particle.x = particle.side ? particle.edgeX : 0.04 + Math.random() * 0.92;
-      particle.base = particle.side
-        ? 0.3 + Math.random() * 0.48
-        : 0.79 + Math.random() * 0.17;
-      particle.height = particle.side
-        ? 0.32 + Math.random() * 0.34
-        : 0.38 + Math.random() * 0.58;
-      particle.phase = Math.random() * Math.PI * 2;
-    }
+  const surfaceTop = 14;
+  const surfaceBottom = height - 14;
+  const surfaceLeft = 10;
+  const surfaceRight = width - 10;
 
-    const life = particle.life;
-    const baseX = width * particle.x;
-    const flameBaseY = height * particle.base;
-    const flameHeight = Math.min(
-      height * particle.height * (0.35 + life * 0.65),
-      flameBaseY + 4
-    );
-    const flicker = 0.64 + Math.sin(timestamp * 0.017 + particle.phase) * 0.11 +
-      Math.random() * 0.12;
-    const baseWidth = Math.max(
-      7,
-      width * particle.width * (1.1 - life * 0.38) * flicker
-    );
-    const sway = Math.sin(timestamp * 0.006 + particle.phase) *
-      (particle.sway + life * 5);
-    const tipX = baseX + sway;
-    const tipY = Math.max(1, flameBaseY - flameHeight);
-    const wave = Math.sin(timestamp * 0.004 + particle.phase + life * 2.5) *
-      baseWidth * 0.22;
-    const lowerY = flameBaseY - flameHeight * 0.3;
-    const midX = baseX + sway * 0.34 + wave;
-    const fadeIn = Math.min(1, life * 5);
-    const fadeOut = Math.min(1, (1 - life) * 4);
-    const alpha = fadeIn * fadeOut * flicker;
-    const flame = context.createLinearGradient(
-      tipX,
-      tipY,
+  const drawTongue = (baseX, baseY, directionX, directionY, flameWidth, flameHeight, phase) => {
+    const pulse = 0.82 +
+      Math.sin(timestamp * 0.007 + phase) * 0.13 +
+      Math.sin(timestamp * 0.013 + phase * 0.63) * 0.05;
+    const length = flameHeight * pulse;
+    const sway = Math.sin(timestamp * 0.009 + phase) * 2.2;
+    const tipX = baseX + directionX * length + sway * directionY;
+    const tipY = baseY + directionY * length - sway * directionX;
+    const sideA = baseX - directionY * flameWidth;
+    const sideB = baseY - directionX * flameWidth;
+    const sideC = baseX + directionY * flameWidth;
+    const sideD = baseY + directionX * flameWidth;
+    const gradient = context.createLinearGradient(
       baseX,
-      flameBaseY
+      baseY,
+      tipX,
+      tipY
     );
+    gradient.addColorStop(0, 'rgba(255, 246, 250, 0.92)');
+    gradient.addColorStop(0.34, 'rgba(255, 92, 168, 0.9)');
+    gradient.addColorStop(0.72, 'rgba(255, 34, 137, 0.78)');
+    gradient.addColorStop(1, 'rgba(255, 64, 151, 0)');
 
-    flame.addColorStop(0, 'rgba(255, 94, 177, 0.02)');
-    flame.addColorStop(0.2, 'rgba(255, 28, 132, 0.48)');
-    flame.addColorStop(0.62, 'rgba(255, 55, 153, 0.78)');
-    flame.addColorStop(1, 'rgba(255, 233, 246, 0.9)');
-
-    context.globalAlpha = alpha;
-    context.shadowColor = '#ff2387';
-    context.shadowBlur = 12;
-    context.fillStyle = flame;
+    context.globalAlpha = 0.9;
+    context.shadowColor = '#ff3e96';
+    context.shadowBlur = 7;
+    context.fillStyle = gradient;
     context.beginPath();
-    context.moveTo(baseX - baseWidth * 0.52, flameBaseY);
+    context.moveTo(sideA, sideB);
     context.bezierCurveTo(
-      baseX - baseWidth * 0.85,
-      flameBaseY - flameHeight * 0.18,
-      midX - baseWidth * 0.38,
-      lowerY + flameHeight * 0.12,
-      midX - baseWidth * 0.12,
-      lowerY
-    );
-    context.bezierCurveTo(
-      midX + baseWidth * 0.1,
-      lowerY - flameHeight * 0.18,
-      tipX - baseWidth * 0.32,
-      tipY + flameHeight * 0.28,
+      baseX - directionY * flameWidth * 0.45 + directionX * length * 0.18,
+      baseY - directionX * flameWidth * 0.45 + directionY * length * 0.18,
+      tipX - directionY * flameWidth * 0.55,
+      tipY - directionX * flameWidth * 0.55,
       tipX,
       tipY
     );
     context.bezierCurveTo(
-      tipX + baseWidth * 0.28,
-      tipY + flameHeight * 0.32,
-      midX + baseWidth * 0.42,
-      lowerY - flameHeight * 0.12,
-      midX + baseWidth * 0.16,
-      lowerY
-    );
-    context.bezierCurveTo(
-      midX + baseWidth * 0.18,
-      lowerY + flameHeight * 0.14,
-      baseX + baseWidth * 0.82,
-      flameBaseY - flameHeight * 0.16,
-      baseX + baseWidth * 0.52,
-      flameBaseY
+      tipX + directionY * flameWidth * 0.55,
+      tipY + directionX * flameWidth * 0.55,
+      baseX + directionY * flameWidth * 0.45 + directionX * length * 0.18,
+      baseY + directionX * flameWidth * 0.45 + directionY * length * 0.18,
+      sideC,
+      sideD
     );
     context.closePath();
     context.fill();
+  };
 
-    const coreTipY = tipY + flameHeight * 0.58;
-    const core = context.createLinearGradient(
-      baseX,
-      flameBaseY,
-      tipX,
-      coreTipY
+  context.shadowBlur = 0;
+  context.globalCompositeOperation = 'screen';
+
+  state.tongues.forEach(tongue => {
+    const x = surfaceLeft +
+      (surfaceRight - surfaceLeft) * tongue.position;
+    const flicker = tongue.strength;
+    drawTongue(
+      x,
+      surfaceBottom,
+      0,
+      1,
+      4.2,
+      10 + 5 * flicker,
+      tongue.phase
     );
-    core.addColorStop(0, 'rgba(255, 250, 253, 0.78)');
-    core.addColorStop(0.6, 'rgba(255, 205, 229, 0.42)');
-    core.addColorStop(1, 'rgba(255, 180, 214, 0.02)');
-    context.globalAlpha = alpha * 0.62;
-    context.shadowColor = '#fff0f7';
-    context.shadowBlur = 4;
-    context.strokeStyle = core;
-    context.lineWidth = Math.max(1.2, baseWidth * 0.13);
-    context.lineCap = 'round';
-    context.beginPath();
-    context.moveTo(baseX, flameBaseY);
-    context.bezierCurveTo(
-      baseX - sway * 0.12,
-      flameBaseY - flameHeight * 0.22,
-      tipX + sway * 0.08,
-      coreTipY + flameHeight * 0.22,
-      tipX,
-      coreTipY
-    );
-    context.stroke();
+    if (tongue.position > 0.08 && tongue.position < 0.92 &&
+      Math.round(tongue.position * 100) % 2 === 0) {
+      drawTongue(
+        x,
+        surfaceTop,
+        0,
+        -1,
+        3.8,
+        8 + 4 * flicker,
+        tongue.phase + 0.9
+      );
+    }
   });
 
-  state.sparks.forEach(spark => {
-    spark.life += spark.speed * (elapsed / 16);
-    if (spark.life >= 1) {
-      spark.life = 0;
-      spark.x = 0.06 + Math.random() * 0.88;
-      spark.phase = Math.random() * Math.PI * 2;
-    }
-
-    const rise = spark.life;
-    const x = width * spark.x + Math.sin(timestamp * 0.006 + spark.phase) * 5;
-    const y = baseY - rise * height * 0.9;
-    context.globalAlpha = Math.sin(Math.PI * rise) * 0.9;
-    context.fillStyle = rise > 0.55 ? '#fff3f8' : '#ff86bd';
-    context.shadowColor = '#ff4a9b';
-    context.shadowBlur = 8;
-    context.beginPath();
-    context.arc(x, y, spark.size, 0, Math.PI * 2);
-    context.fill();
+  state.sideTongues.forEach(tongue => {
+    const y = surfaceTop +
+      (surfaceBottom - surfaceTop) * tongue.position;
+    const leftOffset = Math.sin(timestamp * 0.006 + tongue.phase) * 1.5;
+    const rightOffset = Math.cos(timestamp * 0.006 + tongue.phase) * 1.5;
+    drawTongue(
+      surfaceLeft,
+      y + leftOffset,
+      -1,
+      0,
+      3.6,
+      8 + 4 * tongue.strength,
+      tongue.phase
+    );
+    drawTongue(
+      surfaceRight,
+      y + rightOffset,
+      1,
+      0,
+      3.6,
+      8 + 4 * tongue.strength,
+      tongue.phase + 1.4
+    );
   });
 
   context.globalAlpha = 1;
