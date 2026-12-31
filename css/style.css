@@ -404,7 +404,7 @@ footer{padding:25px 6%;background:#3e2932;color:#e9d8de;text-align:center;font-s
     touch-action:manipulation;
   }
   .product-grid{
-    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
     gap:12px;
   }
   .product-info{
@@ -438,6 +438,9 @@ footer{padding:25px 6%;background:#3e2932;color:#e9d8de;text-align:center;font-s
   .product-info h3{
     font-size:clamp(.76rem,3vw,.9rem);
   }
+}
+.product-info .product-description{
+  font-size:9px;
 }
 /* Fix: no rectangular frame around catalog category filters */
 .category-tabs,
