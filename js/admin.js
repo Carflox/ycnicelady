@@ -34,6 +34,7 @@ const sunatForm = $('sunatForm');
 const financeSaleProduct = $('financeSaleProduct');
 const financeExpenseProduct = $('financeExpenseProduct');
 const adminProducts = $('adminProducts');
+const hiddenAdminProducts = $('hiddenAdminProducts');
 const kitEditor = $('kitEditor');
 const kitEditorItems = $('kitEditorItems');
 
@@ -47,6 +48,7 @@ let sunatIsConfigured = true;
 let analyticsIsConfigured = true;
 let kitRows = [];
 let dragId = null;
+let activeProductCategory = 'all';
 
 try {
     token = sessionStorage.getItem(TOKEN_KEY) || '';
@@ -330,28 +332,40 @@ async function loadProducts() {
 function renderProducts() {
     const query = normalize($('adminProductSearch').value);
 
-    const visible = products.filter(product =>
-        !query || normalize(`${product.name} ${product.description} ${product.category}`).includes(query)
-    );
+    const matchingProducts = products.filter(product => {
+        const matchesQuery = !query ||
+            normalize(`${product.name} ${product.description} ${product.category}`).includes(query);
+        const category = normalize(product.category);
+        const matchesCategory = activeProductCategory === 'all' ||
+            category === activeProductCategory ||
+            (activeProductCategory === 'maquillaje' && category === 'maquillajes');
+
+        return matchesQuery && matchesCategory;
+    });
 
     const hidden = products.filter(product => !product.is_active).length;
+    const activeMatches = matchingProducts.filter(product => product.is_active);
+    const hiddenMatches = matchingProducts.filter(product => !product.is_active);
 
     say($('productsSummary'), `${products.length} productos${hidden ? ` · ${hidden} ocultos` : ''}`);
     say(
         $('adminOrderStatus'),
-        query ? 'Borra la búsqueda para poder reordenar.' : 'Arrastra los productos para cambiar su orden.'
+        query || activeProductCategory !== 'all'
+            ? 'Borra la búsqueda y selecciona Todos para poder reordenar.'
+            : 'Arrastra los productos para cambiar su orden.'
     );
 
-    if (!visible.length) {
-        adminProducts.innerHTML = '<p class="empty-list">No hay productos para mostrar.</p>';
-        return;
-    }
+    $('adminProductFilters').querySelectorAll('[data-product-category]').forEach(button => {
+        const isActive = button.dataset.productCategory === activeProductCategory;
+        button.classList.toggle('is-active', isActive);
+        button.setAttribute('aria-pressed', String(isActive));
+    });
 
-    adminProducts.innerHTML = visible.map(product => {
+    const productMarkup = (product, draggable) => {
         const image = imageUrl(product.image_path);
 
         return `
-        <article class="admin-product" data-id="${escapeHtml(product.id)}" draggable="${query ? 'false' : 'true'}">
+        <article class="admin-product" data-id="${escapeHtml(product.id)}" draggable="${draggable ? 'true' : 'false'}">
             <button class="admin-product-image-button" type="button" data-action="preview" aria-label="Ver foto de ${escapeHtml(product.name)}">
             ${image ? `<img class="admin-product-image" src="${escapeHtml(image)}" alt="" loading="lazy">` : '<span aria-hidden="true">♡</span>'}
             <span>Ver foto</span>
@@ -367,10 +381,23 @@ function renderProducts() {
             <button class="delete" type="button" data-action="delete">Eliminar</button>
         </div>
         </article>`;
-    }).join('');
+    };
+
+    adminProducts.innerHTML = activeMatches.length
+        ? activeMatches.map(product => productMarkup(
+            product,
+            !query && activeProductCategory === 'all'
+        )).join('')
+        : '<p class="empty-list">No hay productos para mostrar.</p>';
+
+    $('hiddenProductsCount').textContent = String(hiddenMatches.length);
+    $('hiddenProductsSection').hidden = hiddenMatches.length === 0;
+    hiddenAdminProducts.innerHTML = hiddenMatches.length
+        ? hiddenMatches.map(product => productMarkup(product, false)).join('')
+        : '';
 }
 
-adminProducts.addEventListener('click', async event => {
+async function handleProductListClick(event) {
     const button = event.target.closest('[data-action]');
     const card = event.target.closest('[data-id]');
 
@@ -402,7 +429,10 @@ adminProducts.addEventListener('click', async event => {
     } catch (error) {
         say($('productMessage'), error.message, true);
     }
-});
+}
+
+adminProducts.addEventListener('click', handleProductListClick);
+hiddenAdminProducts.addEventListener('click', handleProductListClick);
 
 adminProducts.addEventListener('dragstart', event => {
     const card = event.target.closest('.admin-product');
@@ -463,6 +493,14 @@ adminProducts.addEventListener('drop', async event => {
 });
 
 $('adminProductSearch').addEventListener('input', renderProducts);
+$('adminProductFilters').addEventListener('click', event => {
+    const button = event.target.closest('[data-product-category]');
+
+    if (!button) return;
+
+    activeProductCategory = button.dataset.productCategory;
+    renderProducts();
+});
 $('refreshProducts').addEventListener('click', loadProducts);
 $('closeAdminImagePreview').addEventListener('click', () => $('adminImagePreview').close());
 

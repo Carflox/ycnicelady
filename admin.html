@@ -421,6 +421,14 @@
 
           </div>
 
+          <div class="admin-product-filters" id="adminProductFilters" role="group" aria-label="Filtrar productos por categoría">
+            <button class="admin-product-filter is-active" type="button" data-product-category="all" aria-pressed="true">Todos</button>
+            <button class="admin-product-filter" type="button" data-product-category="libros" aria-pressed="false">Libros</button>
+            <button class="admin-product-filter" type="button" data-product-category="set" aria-pressed="false">Set</button>
+            <button class="admin-product-filter" type="button" data-product-category="maquillaje" aria-pressed="false">Maquillajes</button>
+            <button class="admin-product-filter" type="button" data-product-category="accesorios" aria-pressed="false">Accesorios</button>
+          </div>
+
           <label class="admin-search">
             <span class="sr-only">Buscar productos del catálogo</span>
 
@@ -441,6 +449,11 @@
           </output>
 
           <div class="admin-products" id="adminProducts"></div>
+
+          <details class="admin-hidden-products" id="hiddenProductsSection" hidden>
+            <summary>Productos ocultos <span id="hiddenProductsCount">0</span></summary>
+            <div class="admin-products admin-products--hidden" id="hiddenAdminProducts"></div>
+          </details>
 
         </section>
 
