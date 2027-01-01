@@ -440,7 +440,7 @@ footer{padding:25px 6%;background:#3e2932;color:#e9d8de;text-align:center;font-s
   }
 }
 .product-info .product-description{
-  font-size:9px;
+  font-size:10px;
 }
 /* Fix: no rectangular frame around catalog category filters */
 .category-tabs,
